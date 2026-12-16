@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Priyanshu Garg, software engineer</title>
+<meta name="description" content="Software engineer. Seven projects drawn as peaks on a live topographic map.">
+<meta name="theme-color" content="#DDE5D3">
+<!--
+CONTOUR, design plan
+
+Colors
+  paper    #DDE5D3  pale celadon sheet
+  paper-hi #EEF3E5  panels and lit hilltops
+  ink      #17261B  deep green-black text and rules
+  line     #5E9068  contour lines (index lines #234B30)
+  flag     #FF4A1C  the one loud color, survey flags only (shapes and underlines, it fails AA as small text on sage)
+
+Type
+  Big Shoulders Display: peak names, the title, every number. A condensed civic-sign sans.
+  Alegreya: notes and the italic sub-labels, set the way water and feature names are set on old sheets.
+
+Layout
+  One living object on the whole first screen: a Canvas2D topographic map. Title cartouche top left,
+  key and project legend bottom right, elevation readout and scale bar bottom left. Seven peaks placed around
+  the cartouche and legend (the DOM and arrow-key order is the reading order). Keyboard leads: it is the broadest massif, top centre,
+  with the biggest label. Flown in, the project becomes the title
+  block on the left and the camera parks the peak on the right. Margin notes sit below, plain.
+
+The one memorable thing
+  The pointer is a hill. Contours bulge, tighten and twist around it. Click a peak and the camera
+  flies in while the terrain re-seeds outward from the summit and the contour interval shrinks.
+
+Review against the generic defaults
+  First draft used mono micro-labels for the key and a dark mode toggle idea: cut both. Peak labels
+  were first spaced small caps: changed to sentence case. Flag color only on shapes. No cards, no
+  gradient washes, no arrows on links. The loader is the map itself: sea level falls, lines grow
+  outward from the center, and the counter becomes the elevation readout.
+-->
+<script>
+/* The finished page is the CSS default. The intro is opt-in and never runs under reduced motion. */
+(function () {
+  try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro'); } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Big+Shoulders+Display:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #DDE5D3;
+  --paper-hi: #EEF3E5;
+  --ink: #17261B;
+  --ink-2: #2F4A36;
+  --line: #5E9068;
+  --idx: #234B30;
+  --flag: #FF4A1C;
+  --cond: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue Condensed", Arial, sans-serif;
+  --serif: "Alegreya", Georgia, "Times New Roman", serif;
+  --halo: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 5px var(--paper), 0 0 9px var(--paper);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; background: var(--paper); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 19px/1.55 var(--serif); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: inherit; text-decoration: underline; text-decoration-skip-ink: none; text-decoration-color: var(--flag); text-decoration-thickness: .12em; text-underline-offset: .16em; }
+a:hover { text-decoration-thickness: .22em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px var(--paper-hi); border-radius: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 16px; top: -90px; z-index: 60; padding: 10px 16px; background: var(--paper-hi); border: 2px solid var(--ink); font: 700 20px var(--cond); }
+.skip:focus { top: 16px; }
+
+/* ---------- the map ---------- */
+.map { position: relative; height: 100vh; height: 100svh; min-height: 540px; overflow: hidden; background: var(--paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; -webkit-tap-highlight-color: transparent; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame { position: absolute; inset: 10px; border: 2px solid var(--ink); pointer-events: none; z-index: 1; }
+.frame::after { content: ""; position: absolute; inset: 4px; border: 1px solid var(--ink); }
+.peak, .box, .readout, .scale, .north, .notes-link, .hint { will-change: transform; }
+.box { background: var(--paper-hi); border: 2px solid var(--ink); box-shadow: inset 0 0 0 4px var(--paper-hi), inset 0 0 0 5px var(--ink); -webkit-user-select: text; user-select: text; cursor: auto; }
+
+.cartouche { position: absolute; left: 28px; top: 28px; z-index: 3; padding: 16px 22px 14px; transition: padding .5s var(--ease), clip-path .8s var(--ease); }
+.cartouche h1 { margin: 0; font: 900 clamp(42px, 4.6vw, 66px)/.92 var(--cond); letter-spacing: .004em; transition: font-size .5s var(--ease); }
+.cartouche .meta { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .5s var(--ease), opacity .4s; }
+.cartouche .meta > div { overflow: hidden; }
+.cartouche .role { margin: 5px 0 0; font: italic 500 21px/1.2 var(--serif); }
+.cartouche .clock { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 28px; font: 700 19px/1 var(--cond); }
+.cartouche .clock time { font-variant-numeric: tabular-nums; font-size: 24px; letter-spacing: .02em; }
+.cartouche .clock span { font: italic 500 18px var(--serif); }
+.map[data-state="zoomed"] .legend { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s linear .35s; }
+.map[data-state="zoomed"] .cartouche { padding: 9px 16px 8px; }
+.map[data-state="zoomed"] .cartouche h1 { font-size: 34px; }
+.map[data-state="zoomed"] .cartouche .meta { grid-template-rows: 0fr; opacity: 0; }
+
+/* peaks */
+.peak { position: absolute; z-index: 2; width: max-content; left: calc(var(--u) * 100%); top: calc(var(--v) * 100%); --ax: -7px; transform: translate(var(--ax), -100%); display: flex; align-items: flex-end; margin: 0; padding: 4px 6px 0 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.peak[data-side="l"] { --ax: calc(-100% + 7px); flex-direction: row-reverse; text-align: right; padding: 4px 0 0 6px; }
+.peak[data-side="l"] .flag { transform: scaleX(-1); }
+.peak[data-side="l"] .pk-text { align-items: flex-end; padding: 0 7px 4px 4px; }
+.peak .flag { flex: none; width: 18px; height: 52px; overflow: visible; }
+.flag .pole { stroke: var(--ink); stroke-width: 2; fill: none; stroke-linecap: round; }
+.flag .pen { fill: var(--flag); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; transform-box: fill-box; transform-origin: 0 50%; transition: transform .25s var(--ease); }
+.flag .sum { fill: var(--ink); }
+.pk-text { display: flex; flex-direction: column; align-items: flex-start; padding: 0 4px 4px 7px; }
+.pk-name { font: 800 30px/.95 var(--cond); letter-spacing: .005em; text-shadow: var(--halo); text-decoration-line: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 4px; transition: text-decoration-color .15s; }
+.pk-sub { margin-top: 2px; font: italic 500 17px/1.1 var(--serif); color: var(--ink-2); text-shadow: var(--halo); }
+.peak[data-lead] .pk-name { font-size: 42px; }
+.peak[data-lead] .pk-sub { font-size: 19px; }
+.peak:hover .pk-name, .peak:focus-visible .pk-name { text-decoration-color: var(--flag); }
+.peak:hover .pen, .peak:focus-visible .pen { transform: scale(1.35); }
+.peak:focus-visible { background: rgba(238, 243, 229, .72); }
+.map[data-state="zoomed"] .peak { visibility: hidden; pointer-events: none; }
+.map[data-state="zoomed"] .peak.on { visibility: visible; }
+.map[data-state="zoomed"] .peak.on .pk-text { display: none; }
+@media (max-width: 760px), (max-aspect-ratio: 85/100) {
+  .peak { left: calc(var(--pu) * 100%); top: calc(var(--pv) * 100%); --ax: -7px; flex-direction: row; text-align: left; padding: 4px 6px 0 0; }
+  .peak .flag { transform: none; }
+  .peak .pk-text { align-items: flex-start; padding: 0 4px 4px 7px; }
+  .peak[data-pside="l"] { --ax: calc(-100% + 7px); flex-direction: row-reverse; text-align: right; padding: 4px 0 0 6px; }
+  .peak[data-pside="l"] .flag { transform: scaleX(-1); }
+  .peak[data-pside="l"] .pk-text { align-items: flex-end; padding: 0 7px 4px 4px; }
+  .pk-name { font-size: 26px; }
+  .pk-sub { font-size: 15px; }
+  .peak[data-lead] .pk-name { font-size: 33px; }
+  .peak[data-lead] .pk-sub { font-size: 16px; }
+}
+
+/* legend and title block */
+.legend { position: absolute; right: 28px; bottom: 28px; z-index: 3; width: clamp(280px, 27vw, 390px); padding: 18px 22px 16px; transition: opacity .5s, visibility 0s; }
+.legend p { margin: 0; }
+.lg-key ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 7px; font-size: 18px; line-height: 1.25; }
+.lg-key li { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 12px; }
+.lg-key svg { display: block; overflow: visible; }
+.lg-key .how { font-size: 18px; line-height: 1.4; }
+.lg-key .lg-foot { margin-top: 8px; font-style: italic; font-size: 16.5px; line-height: 1.35; color: var(--ink-2); }
+.lg-key .clear { margin-left: 8px; padding: 1px 9px; font: 700 16px var(--cond); background: none; border: 1.5px solid var(--ink); color: var(--ink); cursor: pointer; }
+.lg-key .clear:hover { background: var(--ink); color: var(--paper-hi); }
+.legend[data-mode="key"] .lg-peak, .legend[data-mode="peak"] .lg-key { display: none; }
+.lg-name { font: 900 44px/.92 var(--cond); }
+.lg-tags { margin-top: 3px; font: italic 500 19px/1.2 var(--serif); color: var(--ink-2); }
+.lg-desc { margin-top: 10px; font-size: 19px; line-height: 1.42; }
+.lg-meta { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 14px; font-size: 18px; flex-wrap: wrap; }
+.lg-meta .push { font-style: italic; }
+.lg-meta a { font: 700 19px var(--cond); }
+
+.titleblock { position: absolute; z-index: 4; left: 28px; top: 92px; width: min(520px, 42vw); max-height: calc(100% - 92px - 150px); overflow: auto; padding: 22px 28px 22px; visibility: hidden; opacity: 0; transform: translateY(16px); transition: opacity .3s, transform .3s, visibility 0s linear .3s; }
+.map[data-state="zoomed"] .titleblock { visibility: visible; opacity: 1; transform: none; transition: opacity .45s .6s, transform .6s .6s var(--ease), visibility 0s linear .6s; }
+.titleblock.swap .tb-body { opacity: 0; transform: translateY(8px); }
+.tb-body { transition: opacity .16s, transform .16s; }
+.tb-back { display: inline-flex; align-items: baseline; gap: 12px; margin: 0 0 16px; padding: 7px 14px 6px; background: var(--paper); border: 2px solid var(--ink); color: var(--ink); font: 800 20px/1 var(--cond); cursor: pointer; }
+.tb-back:hover { background: var(--ink); color: var(--paper-hi); }
+.tb-back i { font: italic 500 16px var(--serif); opacity: .85; }
+.tb-name { margin: 0; font: 900 clamp(56px, 6.6vw, 98px)/.88 var(--cond); letter-spacing: .002em; }
+.tb-name:focus { outline: none; box-shadow: none; }
+.tb-tags { margin: 8px 0 0; font: italic 500 22px/1.2 var(--serif); color: var(--ink-2); }
+.tb-desc { margin: 14px 0 0; max-width: 34em; font-size: 21px; line-height: 1.45; }
+.tb-extra { margin: 10px 0 0; max-width: 34em; font-size: 19px; line-height: 1.45; color: var(--ink-2); }
+.tb-extra:empty { display: none; }
+.tb-extra code { font: 700 18px var(--cond); background: var(--paper); padding: 1px 6px; border: 1px solid var(--ink); }
+.tb-meta { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.tb-push { font-style: italic; font-size: 19px; }
+.tb-link { font: 800 24px var(--cond); }
+.tb-nav { margin: 16px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
+.tb-nav button { padding: 5px 12px 4px; background: none; border: 1.5px solid var(--ink); color: var(--ink); font: 700 18px/1.1 var(--cond); cursor: pointer; }
+.tb-nav button:hover { background: var(--ink); color: var(--paper-hi); }
+
+/* furniture */
+.readout { position: absolute; left: 28px; bottom: 74px; z-index: 3; transform-origin: 0 100%; transition: transform .7s var(--ease), opacity .4s; pointer-events: none; }
+.readout { padding: 6px 12px 7px 10px; background: rgba(238, 243, 229, .82); }
+.readout .num { font: 900 56px/.9 var(--cond); font-variant-numeric: tabular-nums; min-width: 4.4ch; }
+.readout .lbl { margin-top: 3px; font: italic 500 18px/1.1 var(--serif); color: var(--ink-2); transition: opacity .4s; }
+.scale { position: absolute; left: 28px; bottom: 26px; z-index: 3; pointer-events: none; padding: 3px 6px 2px; background: rgba(238, 243, 229, .8); }
+.scale .bar { display: flex; height: 8px; border: 1.5px solid var(--ink); background: var(--paper-hi); }
+.scale .bar i { flex: 1; }
+.scale .bar i:nth-child(odd) { background: var(--ink); }
+.scale .ends { display: flex; justify-content: space-between; margin-top: 2px; font: 700 15px/1 var(--cond); }
+.north { position: absolute; right: 30px; top: 30px; z-index: 3; width: 58px; height: 58px; pointer-events: none; }
+.north svg { width: 100%; height: 100%; overflow: visible; }
+.north .needle { transform-origin: 50% 50%; transform: rotate(var(--nr, 0deg)); }
+.notes-link { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 3; font: italic 500 19px/1.2 var(--serif); text-shadow: var(--halo); cursor: pointer; white-space: nowrap; }
+.hint { display: none; }
+
+/* intro: only when the head script opted in */
+.intro:not(.i-ro) .readout { transform: scale(2); background: none; }
+.intro:not(.i-ro) .readout .lbl { opacity: 0; }
+.intro:not(.i-cart) .cartouche { clip-path: inset(0 100% 0 0); }
+.intro:not(.i-furn) .scale, .intro:not(.i-furn) .north, .intro:not(.i-furn) .legend, .intro:not(.i-furn) .notes-link, .intro:not(.i-furn) .hint { opacity: 0; }
+.scale, .north, .legend, .notes-link, .hint { transition: opacity .6s; }
+.intro .peak:not(.printed) { visibility: hidden; }
+.intro .peak .flag { transform-origin: 50% 100%; }
+.intro .peak.printed .flag { animation: plant .5s var(--ease) both; }
+.intro .peak.printed .pk-name { animation: print calc(var(--n, 6) * 42ms) steps(var(--n, 6)) both; }
+.intro .peak.printed .pk-sub { animation: fadein .4s calc(var(--n, 6) * 42ms) both; }
+@keyframes plant { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes print { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px -10px -10px -10px); } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- margin notes ---------- */
+.notes { background: var(--paper); padding: 28px 0 56px; }
+.sheet { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+.note { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 12px 56px; padding: 44px 0; }
+.note > h2 { margin: 0; font: 800 28px/1 var(--cond); }
+.note p { margin: 0 0 .8em; max-width: 38em; }
+.note p:last-child { margin-bottom: 0; }
+.lede { color: var(--ink-2); font-style: italic; }
+.peaks-index { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 26px; }
+.peaks-index li { display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr); gap: 4px 28px; }
+.peaks-index h3 { margin: 0; font: 800 32px/1 var(--cond); }
+.peaks-index .t { margin: 3px 0 0; font-style: italic; color: var(--ink-2); font-size: 18px; }
+.peaks-index .d { margin: 0; max-width: 36em; }
+.peaks-index .x, .peaks-index .p { margin: 4px 0 0; max-width: 36em; font-size: 17.5px; color: var(--ink-2); }
+.peaks-index code { font: 700 17px var(--cond); background: var(--paper-hi); padding: 0 5px; border: 1px solid var(--ink); }
+.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 38em; }
+.plain-list b { font: 800 24px/1 var(--cond); }
+.note.contact { grid-template-columns: 1fr; }
+.email { display: inline-block; margin: 0 0 22px; font: 900 clamp(40px, 9.2vw, 132px)/.92 var(--cond); letter-spacing: -.003em; text-decoration-thickness: .075em; text-underline-offset: .1em; overflow-wrap: anywhere; }
+.email:hover { text-decoration-thickness: .13em; }
+.links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 30px; font-size: 20px; }
+.foot { max-width: 1120px; margin: 0 auto; padding: 8px 32px 0; font-style: italic; color: var(--ink-2); font-size: 17px; }
+.foot p { margin: 0 0 .5em; max-width: 46em; }
+
+@media (max-width: 760px), (max-aspect-ratio: 85/100) {
+  body { font-size: 18px; }
+  .frame { inset: 6px; }
+  .cartouche { left: 14px; top: 14px; padding: 10px 14px 9px; max-width: calc(100% - 100px); }
+  .cartouche h1 { font-size: 34px; }
+  .cartouche .role { font-size: 17px; margin-top: 3px; }
+  .cartouche .clock { margin-top: 6px; padding-top: 5px; gap: 12px; font-size: 15px; }
+  .cartouche .clock time { font-size: 19px; }
+  .cartouche .clock span { font-size: 15px; }
+  .map[data-state="zoomed"] .cartouche h1 { font-size: 26px; }
+  .north { right: 16px; top: 16px; width: 44px; height: 44px; }
+  .legend { display: none; }
+  .readout .num { font-size: 40px; }
+  .readout .lbl { font-size: 16px; }
+  .intro:not(.i-ro) .readout { transform: scale(1.5); }
+  .notes-link { bottom: 18px; }
+  .hint { display: block; position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 86px; margin: 0; font: italic 500 17px/1.25 var(--serif); text-shadow: var(--halo); pointer-events: none; }
+  .readout { left: 16px; bottom: 112px; }
+  .scale { left: 16px; bottom: 56px; }
+  .map[data-state="zoomed"] .readout, .map[data-state="zoomed"] .hint, .map[data-state="zoomed"] .notes-link { opacity: 0; visibility: hidden; }
+  .map[data-state="zoomed"] .scale { left: auto; right: 16px; top: 68px; bottom: auto; }
+  .titleblock { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 55svh; padding: 16px 18px 16px; }
+  .tb-name { font-size: 54px; }
+  .tb-tags { font-size: 19px; margin-top: 4px; }
+  .tb-desc { font-size: 18px; margin-top: 10px; }
+  .tb-extra { font-size: 17px; }
+  .tb-meta { margin-top: 12px; }
+  .tb-link { font-size: 21px; }
+  .tb-back { margin-bottom: 8px; }
+  .tb-nav { margin-top: 12px; gap: 8px; }
+  .tb-nav button { font-size: 16px; }
+  .sheet { padding: 0 18px; }
+  .note { grid-template-columns: 1fr; gap: 10px; padding: 32px 0; }
+  .peaks-index li { grid-template-columns: 1fr; }
+  .foot { padding: 8px 18px 0; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .legend .lg-key .lg-foot { display: none; }
+}
+@media (max-height: 640px) and (min-width: 761px) {
+  .legend .lg-key .lg-foot { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#index">Read the projects as a list</a>
+
+<section class="map" id="map" data-state="map" aria-label="Topographic map of seven projects. Each project is a peak.">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div class="frame" aria-hidden="true"></div>
+
+  <header class="cartouche box">
+    <h1>Priyanshu Garg</h1>
+    <div class="meta"><div>
+      <p class="role">Software engineer</p>
+      <p class="clock"><span>India time</span><time id="clock">--:--:--</time></p>
+    </div></div>
+  </header>
+
+  <div class="peaks" role="group" aria-label="Projects">
+    <button class="peak" type="button" data-id="keyboard" data-side="r" data-pside="r" data-lead style="--u:0.5;--v:0.34;--pu:0.3;--pv:.235">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">Keyboard</span><span class="pk-sub">android, kotlin</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="spindle" data-side="r" data-pside="l" style="--u:0.27;--v:0.5;--pu:0.7;--pv:.320">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">Spindle</span><span class="pk-sub">android, kotlin</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="stax" data-side="r" data-pside="r" style="--u:0.14;--v:0.7;--pu:0.28;--pv:.405">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">Stax</span><span class="pk-sub">android, flutter</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="argus" data-side="r" data-pside="l" style="--u:0.4;--v:0.77;--pu:0.7;--pv:.488">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">Argus</span><span class="pk-sub">command line, go</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="tokenmeter" data-side="r" data-pside="r" style="--u:0.65;--v:0.17;--pu:0.28;--pv:.582">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">TokenMeter</span><span class="pk-sub">macos, swift</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="tideline" data-side="r" data-pside="l" style="--u:0.76;--v:0.47;--pu:0.7;--pv:.665">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">Tideline</span><span class="pk-sub">macos, widgetkit</span></span><span class="sr">Fly in</span>
+    </button>
+    <button class="peak" type="button" data-id="cmdk-engine" data-side="r" data-pside="r" style="--u:0.78;--v:0.28;--pu:0.28;--pv:.748">
+      <svg class="flag" viewBox="0 0 18 52" aria-hidden="true" focusable="false"><path class="pole" d="M7 49V4"/><path class="pen" d="M7 4L18 9.5L7 15Z"/><circle class="sum" cx="7" cy="49.5" r="2.4"/></svg>
+      <span class="pk-text"><span class="pk-name">cmdk-engine</span><span class="pk-sub">react, typescript</span></span><span class="sr">Fly in</span>
+    </button>
+  </div>
+
+  <aside class="legend box" id="legend" data-mode="key" aria-label="Map key">
+    <div class="lg-key">
+      <ul>
+        <li><svg width="46" height="10" aria-hidden="true"><path d="M0 5H46" stroke="#5E9068" stroke-width="1.4"/></svg><span id="k-minor">Contour, every 100 m</span></li>
+        <li><svg width="46" height="10" aria-hidden="true"><path d="M0 5H46" stroke="#234B30" stroke-width="2.6"/></svg><span id="k-index">Heavier line every 500 m</span></li>
+        <li><svg width="46" height="26" viewBox="0 0 46 26" aria-hidden="true"><path d="M15 24V3" stroke="#17261B" stroke-width="2"/><path d="M15 3L28 8.5L15 14Z" fill="#FF4A1C" stroke="#17261B" stroke-width="1.2" stroke-linejoin="round"/></svg><span>A project. Taller means a later month of last push.</span></li>
+        <li><svg width="46" height="18" viewBox="0 0 46 18" aria-hidden="true"><path d="M15 16V3" stroke="#17261B" stroke-width="1.6"/><path d="M15 3L24 6.5L15 10Z" fill="#FF4A1C"/></svg><span>A flag you planted: <b id="k-count">0</b><button class="clear" id="clear" type="button" hidden>Clear flags</button></span></li>
+      </ul>
+      <p class="how">Hover or focus a peak to read it, click or press Enter to fly in. Click empty ground or press F to plant a flag.</p>
+      <p class="lg-foot">A later push month raises a taller hill. The terrain adds its own bumps, and the meters are decoration, not measurements. Keyboard is drawn larger because it leads.</p>
+    </div>
+    <div class="lg-peak">
+      <div class="lg-name" id="lg-name"></div>
+      <div class="lg-tags" id="lg-tags"></div>
+      <p class="lg-desc" id="lg-desc"></p>
+      <div class="lg-meta"><span class="push" id="lg-push"></span><a id="lg-link" href="#" rel="noopener"></a></div>
+    </div>
+  </aside>
+
+  <section class="titleblock box" id="tb" aria-label="Project title block">
+    <button class="tb-back" id="tb-back" type="button">Back to map <i>Esc</i></button>
+    <div class="tb-body">
+      <h2 class="tb-name" id="tb-name" tabindex="-1"></h2>
+      <p class="tb-tags" id="tb-tags"></p>
+      <p class="tb-desc" id="tb-desc"></p>
+      <p class="tb-extra" id="tb-extra"></p>
+      <div class="tb-meta"><span class="tb-push" id="tb-push"></span><a class="tb-link" id="tb-link" href="#" rel="noopener"></a></div>
+    </div>
+    <div class="tb-nav"><button type="button" id="tb-prev"></button><button type="button" id="tb-next"></button></div>
+  </section>
+
+  <div class="readout" id="readout" aria-hidden="true"><div class="num" id="ro-num">0 m</div><div class="lbl" id="ro-lbl">Highest point</div></div>
+  <div class="scale" id="scale" aria-hidden="true"><div class="bar" id="sc-bar"><i></i><i></i><i></i><i></i></div><div class="ends"><span>0</span><span id="sc-end">250 m</span></div></div>
+  <div class="north" id="north" aria-hidden="true">
+    <svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="26" fill="#EEF3E5" stroke="#17261B" stroke-width="2"/><circle cx="29" cy="29" r="21.5" fill="none" stroke="#17261B" stroke-width="1"/><g class="needle" id="needle"><path d="M29 8L35 29H23Z" fill="#17261B"/><path d="M29 50L35 29H23Z" fill="#EEF3E5" stroke="#17261B" stroke-width="1.4"/><path d="M29 8L32.5 18H25.5Z" fill="#FF4A1C"/></g></svg>
+  </div>
+  <p class="hint">Tap a peak to fly in. Tap empty ground to plant a flag.</p>
+  <a class="notes-link" href="#notes">Notes and contact, below the map</a>
+  <p class="sr" id="live" role="status" aria-live="polite"></p>
+</section>
+
+<main class="notes" id="notes">
+  <div class="sheet">
+    <section class="note" id="index" aria-labelledby="h-index" tabindex="-1">
+      <h2 id="h-index">Index of peaks</h2>
+      <div>
+        <p class="lede">The seven projects on the map, in the order the arrow keys visit them. This list is the same content as the map, for anyone who prefers to read it plainly. A later push month raises a taller hill. The terrain adds its own bumps, and the meters are decoration. Keyboard is drawn larger because it leads.</p>
+        <ul class="peaks-index">
+          <li id="p-keyboard" data-id="keyboard" data-push="2026-12">
+            <div><h3><a class="n" href="https://github.com/markfoundry/keyboard">Keyboard</a></h3><p class="t">android, kotlin</p></div>
+            <div><p class="d">16 languages, glide typing and next-word suggestions. It has no network permission, so nothing you type leaves the phone.</p><p class="p">Last push Dec 2026</p></div>
+          </li>
+          <li id="p-spindle" data-id="spindle" data-push="2026-11">
+            <div><h3><a class="n" href="https://github.com/Priyans-hu/spindle">Spindle</a></h3><p class="t">android, kotlin</p></div>
+            <div><p class="d">Turns whatever you are playing into a spinning record you can control, in the app and on the home screen. No account, no login, no keys.</p><p class="x">Looks: Analog day, Analog night, Flux. A record with a tonearm.</p><p class="p">Last push Nov 2026</p></div>
+          </li>
+          <li id="p-stax" data-id="stax" data-push="2026-12">
+            <div><h3><a class="n" href="https://github.com/markfoundry/stax">Stax</a></h3><p class="t">android, flutter</p></div>
+            <div><p class="d">A private expense tracker that keeps everything on the phone. Manual entry, no SMS, no bank login, no ads.</p><p class="p">Last push Dec 2026</p></div>
+          </li>
+          <li id="p-argus" data-id="argus" data-push="2026-11">
+            <div><h3><a class="n" href="https://github.com/Priyans-hu/argus">Argus</a></h3><p class="t">command line, go</p></div>
+            <div><p class="d">Scans a codebase and writes the AGENTS.md and CLAUDE.md your coding assistant needs, so you stop keeping them up to date by hand.</p><p class="x"><code>argus scan</code> writes both files.</p><p class="p">Last push Nov 2026</p></div>
+          </li>
+          <li id="p-tokenmeter" data-id="tokenmeter" data-push="2026-03">
+            <div><h3><a class="n" href="https://github.com/Priyans-hu/tokenmeter">TokenMeter</a></h3><p class="t">macos, swift</p></div>
+            <div><p class="d">A menu bar app that shows your Claude Code rate limits, cost and a usage heatmap.</p><p class="p">Last push Mar 2026</p></div>
+          </li>
+          <li id="p-tideline" data-id="tideline" data-push="2026-12">
+            <div><h3><a class="n" href="https://github.com/markfoundry/tideline">Tideline</a></h3><p class="t">macos, widgetkit</p></div>
+            <div><p class="d">A Spotify widget with live, line-by-line synced lyrics, as a desktop widget and a menu bar panel.</p><p class="p">Last push Dec 2026</p></div>
+          </li>
+          <li id="p-cmdk-engine" data-id="cmdk-engine" data-push="2026-11">
+            <div><h3><a class="n" href="https://github.com/Priyans-hu/cmdk-engine">cmdk-engine</a></h3><p class="t">react, typescript</p></div>
+            <div><p class="d">A smart command palette engine built on cmdk: subsequence matching, ranking, highlighted matches.</p><p class="p">Last push Nov 2026</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="note" aria-labelledby="h-also">
+      <h2 id="h-also">Also shipped</h2>
+      <ul class="plain-list">
+        <li><b><a href="https://github.com/Priyans-hu/system-design-guide">System design guide</a></b><br>Free tracks, case studies and a 93-question practice vault.</li>
+        <li><b><a href="https://github.com/Priyans-hu/claude-code-notify">claude-code-notify</a></b><br>Banner and sound hooks for Claude Code lifecycle events.</li>
+      </ul>
+    </section>
+
+    <section class="note" aria-labelledby="h-now">
+      <h2 id="h-now">Now</h2>
+      <div>
+        <p>Fullstack software engineer (SDE-1) at Plivo since Aug 2025, working on SMS, voice and AI agent APIs. The day-to-day stack is Go, Swift, Kotlin, Flutter and React.</p>
+        <p>On the side, photography. Photos are not on this page: this is a design sample, and the map uses no images. Find them on <a href="https://instagram.com/shotbypriyanshu">Instagram @shotbypriyanshu</a>.</p>
+      </div>
+    </section>
+
+    <section class="note" aria-labelledby="h-edu">
+      <h2 id="h-edu">Education and earlier</h2>
+      <div>
+        <p>B.E. Computer Science, Chitkara University, 2021 to 2025.</p>
+        <p>Software engineer intern at STGI Technologies, Jul 2024 to May 2025.</p>
+      </div>
+    </section>
+
+    <section class="note contact" aria-labelledby="h-contact">
+      <h2 id="h-contact">Contact</h2>
+      <div>
+        <a class="email" href="mailto:pg.tldr@gmail.com">pg.tldr@gmail.com</a>
+        <ul class="links">
+          <li><a href="https://github.com/Priyans-hu">GitHub, Priyans-hu</a></li>
+          <li><a href="https://github.com/markfoundry">GitHub, markfoundry</a></li>
+          <li><a href="https://www.linkedin.com/in/priyans-hu">LinkedIn</a></li>
+          <li><a href="https://instagram.com/shotbypriyanshu">Instagram</a></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <div class="foot">
+    <p>Sample: Contour is a design direction for a portfolio, not the final site. The terrain is generated in your browser and its heights are decoration.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+'use strict';
+var root = document.documentElement;
+try {
+
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+var lerp = function (a, b, t) { return a + (b - a) * t; };
+
+var map = $('#map'), cv = $('#cv'), ctx = cv.getContext('2d', { alpha: false });
+var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+var portraitMQ = matchMedia('(max-width: 760px), (max-aspect-ratio: 85/100)');
+
+var M_PER_UNIT = 1500;          // map meters per field unit (decoration)
+var IV0 = 100 / M_PER_UNIT;     // contour interval at rest
+var DENS_MAX = 2.2;             // interval divisor when flown in
+var M_PER_PX = 3;               // scale bar: meters per CSS px at zoom 1
+var C_PAPER = '#DDE5D3', C_INK = '#17261B', C_FLAG = '#FF4A1C';
+var HILL = 0.42, NOISE_TICK = 66;
+
+/* ---------- simplex noise (2D), my own ---------- */
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(seed) {
+  var r = mulberry(seed), p = new Uint8Array(256), i, j, t;
+  for (i = 0; i < 256; i++) p[i] = i;
+  for (i = 255; i > 0; i--) { j = (r() * (i + 1)) | 0; t = p[i]; p[i] = p[j]; p[j] = t; }
+  var perm = new Uint8Array(512);
+  for (i = 0; i < 512; i++) perm[i] = p[i & 255];
+  return perm;
+}
+var SK = 0.5 * (Math.sqrt(3) - 1), SG = (3 - Math.sqrt(3)) / 6;
+var GX = [1, -1, 1, -1, 1, -1, 0, 0], GY = [1, 1, -1, -1, 0, 0, 1, -1];
+function simplex(perm, xin, yin) {
+  var s = (xin + yin) * SK, i = Math.floor(xin + s), j = Math.floor(yin + s);
+  var t = (i + j) * SG, x0 = xin - (i - t), y0 = yin - (j - t);
+  var i1, j1; if (x0 > y0) { i1 = 1; j1 = 0; } else { i1 = 0; j1 = 1; }
+  var x1 = x0 - i1 + SG, y1 = y0 - j1 + SG, x2 = x0 - 1 + 2 * SG, y2 = y0 - 1 + 2 * SG;
+  var ii = i & 255, jj = j & 255, n = 0, tt, g;
+  tt = 0.5 - x0 * x0 - y0 * y0; if (tt > 0) { tt *= tt; g = perm[ii + perm[jj]] & 7; n += tt * tt * (GX[g] * x0 + GY[g] * y0); }
+  tt = 0.5 - x1 * x1 - y1 * y1; if (tt > 0) { tt *= tt; g = perm[ii + i1 + perm[jj + j1]] & 7; n += tt * tt * (GX[g] * x1 + GY[g] * y1); }
+  tt = 0.5 - x2 * x2 - y2 * y2; if (tt > 0) { tt *= tt; g = perm[ii + 1 + perm[jj + 1]] & 7; n += tt * tt * (GX[g] * x2 + GY[g] * y2); }
+  return 70 * n;
+}
+var NT = 0; // noise time in seconds
+function fbm(perm, wx, wy) {
+  return 0.58 * simplex(perm, wx / 430 + NT * 0.018, wy / 430 - NT * 0.012) +
+         0.27 * simplex(perm, wx / 200 - NT * 0.030 + 17.3, wy / 200 + NT * 0.021 + 9.1) +
+         0.09 * simplex(perm, wx / 95 + NT * 0.046 + 3.7, wy / 95 + NT * 0.034 + 41.2);
+}
+var permHome = makeNoise(20261207), permA = permHome, permB = null, blend = null;
+function sampleNoise(wx, wy) {
+  var w = 0;
+  if (blend) { var dx = wx - blend.x, dy = wy - blend.y; w = (blend.r - Math.sqrt(dx * dx + dy * dy)) / blend.f; w = w <= 0 ? 0 : w >= 1 ? 1 : w * w * (3 - 2 * w); }
+  if (w === 0) return 0.42 + 0.46 * fbm(permA, wx, wy);
+  if (w === 1) return 0.42 + 0.46 * fbm(permB, wx, wy);
+  return 0.42 + 0.46 * ((1 - w) * fbm(permA, wx, wy) + w * fbm(permB, wx, wy));
+}
+
+/* ---------- data comes from the visible index list, one source ---------- */
+function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+var peakEls = $$('.peak');
+var P = peakEls.map(function (el) {
+  var id = el.dataset.id, li = $('#p-' + id), a = $('.n', li), x = $('.x', li);
+  var m = +li.dataset.push.slice(5, 7);
+  var pk = {
+    el: el, id: id, name: a.textContent, tags: $('.t', li).textContent, desc: $('.d', li).textContent,
+    extra: x ? x.innerHTML : '', push: $('.p', li).textContent, url: a.href, urlText: a.href.replace(/^https?:\/\//, ''),
+    A: 0.30 + 0.035 * (m - 3),
+    u: parseFloat(el.style.getPropertyValue('--u')), v: parseFloat(el.style.getPropertyValue('--v')),
+    pu: parseFloat(el.style.getPropertyValue('--pu')), pv: parseFloat(el.style.getPropertyValue('--pv')),
+    side: el.dataset.side, pside: el.dataset.pside,
+    lead: el.hasAttribute('data-lead'), rise: 0, swell: 0, wx: 0, wy: 0, fx: 0, fy: 0, ts: false, tsx: 0, tsy: 0, perm: makeNoise(hashStr(id)), printed: false
+  };
+  el.style.setProperty('--n', pk.name.length);
+  return pk;
+});
+
+/* ---------- geometry, grid, buffers ---------- */
+var vw = 0, vh = 0, dpr = 1, cell = 12, gw = 0, gh = 0, cols = 0, rows = 0, S = 1, portrait = false;
+var cam = { x: 0, y: 0, z: 1 };
+var noise, F, tintCv, tintCtx, tintImg, tint32, lineCv, lineCtx, lineImg, B, sc = 1;
+var NH = 0, NE = 0, link0, link1, sK, sE0, sE1, sX0, sY0, sX1, sY1, sOrd, sVis, chX, chY, kCount = new Int32Array(1024), kPos = new Int32Array(1024), nSeg = 0, segCap = 0;
+var markers = [];
+var tintLUT = new Uint32Array(256);
+(function () {
+  var lo = [203, 217, 194], mid = [221, 229, 211], hi = [241, 246, 233];
+  for (var i = 0; i < 256; i++) {
+    var t = i / 255 * 1.2 / 1.2, c = [], k;
+    var f = i / 200; // field value 0..1.275
+    for (k = 0; k < 3; k++) c[k] = f < 0.45 ? lerp(lo[k], mid[k], f / 0.45) : lerp(mid[k], hi[k], clamp((f - 0.45) / 0.6, 0, 1));
+    tintLUT[i] = (255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0]);
+  }
+})();
+
+function layout(first) {
+  var nvw = map.clientWidth, nvh = map.clientHeight;
+  if (!nvw || !nvh) return;
+  var rx = vw ? nvw / vw : 1, ry = vh ? nvh / vh : 1;
+  if (!first) {
+    cam.x *= rx; cam.y *= ry;
+    markers.forEach(function (m) { m.wx *= rx; m.wy *= ry; });
+    if (blend) { blend.x *= rx; blend.y *= ry; blend.R *= Math.max(rx, ry); }
+  } else { cam.x = nvw / 2; cam.y = nvh / 2; cam.z = 1; }
+  vw = nvw; vh = nvh;
+  portrait = portraitMQ.matches;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (vw * vh * dpr * dpr > 2.6e6) dpr = Math.max(1, Math.sqrt(2.6e6 / (vw * vh)));
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); sc = cv.width / vw;
+  lineCv = document.createElement('canvas'); lineCv.width = cv.width; lineCv.height = cv.height;
+  lineCtx = lineCv.getContext('2d'); lineImg = lineCtx.createImageData(cv.width, cv.height); B = new Uint32Array(lineImg.data.buffer);
+  cell = clamp(Math.sqrt(vw * vh / 11000), 10, 14);
+  gw = Math.ceil(vw / cell); gh = Math.ceil(vh / cell); cols = gw + 1; rows = gh + 1;
+  S = clamp(Math.min(vw, vh) / 900, 0.72, 1.25);
+  noise = new Float32Array(cols * rows); F = new Float32Array(cols * rows);
+  tintCv = document.createElement('canvas'); tintCv.width = cols; tintCv.height = rows;
+  tintCtx = tintCv.getContext('2d'); tintImg = tintCtx.createImageData(cols, rows); tint32 = new Uint32Array(tintImg.data.buffer);
+  NH = gw * (gh + 1); NE = NH + (gw + 1) * gh; segCap = gw * gh * 3;
+  link0 = new Int32Array(NE).fill(-1); link1 = new Int32Array(NE).fill(-1);
+  sK = new Int16Array(segCap); sE0 = new Int32Array(segCap); sE1 = new Int32Array(segCap); sOrd = new Int32Array(segCap); sVis = new Uint8Array(segCap);
+  sX0 = new Float32Array(segCap); sY0 = new Float32Array(segCap); sX1 = new Float32Array(segCap); sY1 = new Float32Array(segCap); chX = new Float32Array(segCap + 8); chY = new Float32Array(segCap + 8);
+  P.forEach(function (p) { p.wx = (portrait ? p.pu : p.u) * vw; p.wy = (portrait ? p.pv : p.v) * vh; p.fx = p.wx; p.fy = p.wy; });
+  if (fly) { fly.to = targetFor(fly.idx); }
+  else if (state === 'zoomed') { var t = targetFor(focusIdx); cam.x = t.x; cam.y = t.y; cam.z = t.z; }
+  else { cam.x = vw / 2; cam.y = vh / 2; cam.z = 1; }
+  dirty.noise = true; dirty.all = true;
+  placePeaks(); placeScale(true);
+}
+
+/* ---------- state ---------- */
+var state = 'map', focusIdx = -1, opener = null, fly = null, zoomT = 0;
+var rise = 1, intro = { on: root.classList.contains('intro') && !reduce, t: 0 };
+var dirty = { noise: true, all: true };
+var ptr = { x: 0, y: 0, inside: false, type: 'mouse', fadeAt: 0, px: 0, py: 0 };
+var cur = { sx: 0, sy: 0, a: 0, sp: 0, tw: 0 };
+var hoverIdx = -1, legendIdx = -1, legendHover = false, legendTimer = 0;
+var needle = { a: 0, v: 0 };
+var lastNoiseT = -1e9, lastZ = -1, topElev = 1;
+var stats = { frames: 0, renders: 0, noiseEvals: 0, renderMs: 0, composeMs: 0 };
+
+/* ---------- field composition ---------- */
+function w2s(wx, wy) { return [(wx - cam.x) * cam.z + vw / 2, (wy - cam.y) * cam.z + vh / 2]; }
+function computeNoise() {
+  var z = cam.z, ox = cam.x - vw / (2 * z), oy = cam.y - vh / (2 * z), step = cell / z, k = 0;
+  for (var j = 0; j < rows; j++) { var wy = oy + j * step; for (var i = 0; i < cols; i++) noise[k++] = sampleNoise(ox + i * step, wy); }
+  stats.noiseEvals++;
+}
+function addBump(cx, cy, R, A) {
+  var i0 = Math.max(0, Math.floor((cx - R) / cell)), i1 = Math.min(gw, Math.ceil((cx + R) / cell));
+  var j0 = Math.max(0, Math.floor((cy - R) / cell)), j1 = Math.min(gh, Math.ceil((cy + R) / cell));
+  var inv = 1 / (R * R);
+  for (var j = j0; j <= j1; j++) {
+    var dy = j * cell - cy, dy2 = dy * dy, row = j * cols;
+    for (var i = i0; i <= i1; i++) {
+      var dx = i * cell - cx, q = (dx * dx + dy2) * inv;
+      if (q < 1) { var u = 1 - q; F[row + i] += A * u * u * u; }
+    }
+  }
+}
+function peakAmp(p) { return p.A * (p.lead ? 1.3 : 1) * (1 + 0.8 * p.rise + 0.9 * p.swell); }
+function peakRad(p) { return 190 * S * (p.lead ? 1.35 : 1) * (1 - 0.2 * p.rise + 0.18 * p.swell); }
+function warpWindow() {
+  var Rs = 230 * S, R2 = Rs * Rs, z = cam.z, cx = cur.sx, cy = cur.sy;
+  var cwx = cam.x + (cx - vw / 2) / z, cwy = cam.y + (cy - vh / 2) / z;
+  var i0 = Math.max(0, Math.floor((cx - Rs) / cell)), i1 = Math.min(gw, Math.ceil((cx + Rs) / cell));
+  var j0 = Math.max(0, Math.floor((cy - Rs) / cell)), j1 = Math.min(gh, Math.ceil((cy + Rs) / cell));
+  for (var j = j0; j <= j1; j++) {
+    var dy = j * cell - cy;
+    for (var i = i0; i <= i1; i++) {
+      var dx = i * cell - cx, d2 = dx * dx + dy * dy;
+      if (d2 < R2) {
+        var f = 1 - d2 / R2, th = cur.tw * f * f * cur.a, c = Math.cos(th), s = Math.sin(th);
+        F[j * cols + i] = sampleNoise(cwx + (dx * c - dy * s) / z, cwy + (dx * s + dy * c) / z);
+      }
+    }
+  }
+}
+/* the flag stands on the true high point near its anchor: hill-climb on the field grid, eased in step() */
+function trackSummit(p) {
+  p.ts = false;
+  var s = w2s(p.wx, p.wy), i = Math.round(s[0] / cell), j = Math.round(s[1] / cell);
+  if (i < 1 || j < 1 || i > gw - 1 || j > gh - 1) return;
+  var rmax = Math.max(1, Math.ceil(lerp(portrait ? 18 : 38, 90, zoomT) * S * cam.z / cell)), i0 = i, j0 = j, best = F[j * cols + i];
+  for (var it = 0; it < rmax * 2; it++) {
+    var bi = i, bj = j, bv = best;
+    for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+      var ni = i + di, nj = j + dj;
+      if ((di || dj) && ni >= 0 && nj >= 0 && ni <= gw && nj <= gh && (ni - i0) * (ni - i0) + (nj - j0) * (nj - j0) <= rmax * rmax) { var v = F[nj * cols + ni]; if (v > bv) { bv = v; bi = ni; bj = nj; } }
+    }
+    if (bi === i && bj === j) break;
+    i = bi; j = bj; best = bv;
+  }
+  p.tsx = i * cell; p.tsy = j * cell; p.ts = true;
+}
+function compose() {
+  F.set(noise);
+  if (cur.a > 0.003 && cur.tw > 0.001) warpWindow();
+  var n = P.length, i, s;
+  for (i = 0; i < n; i++) { var p = P[i]; s = w2s(p.wx, p.wy); addBump(s[0], s[1], peakRad(p) * cam.z, peakAmp(p)); }
+  for (i = 0; i < markers.length; i++) { var m = markers[i]; s = w2s(m.wx, m.wy); addBump(s[0], s[1], 54 * S * cam.z, 0.05 * m.g); }
+  for (i = 0; i < n; i++) trackSummit(P[i]);
+  if (cur.a > 0.003) addBump(cur.sx, cur.sy, 165 * S, HILL * cur.a);
+  if (rise < 1) {
+    var cx = vw / 2, cy = vh / 2, ix = 2 / vw, iy = 2 / vh, r2 = rise * rise;
+    for (var j = 0; j < rows; j++) {
+      var dy = (j * cell - cy) * iy;
+      for (var k = 0; k < cols; k++) {
+        var dx = (k * cell - cx) * ix, d = Math.sqrt(dx * dx + dy * dy) * 0.7071, D = 1.7 * (1 - (d > 1 ? 1 : d));
+        var idx = j * cols + k; F[idx] = F[idx] * r2 + D * (1 - rise) * rise;
+      }
+    }
+  }
+}
+function sampleF(sx, sy) {
+  var fx = clamp(sx / cell, 0, gw - 0.001), fy = clamp(sy / cell, 0, gh - 0.001), i = fx | 0, j = fy | 0, tx = fx - i, ty = fy - j, r = j * cols + i;
+  return lerp(lerp(F[r], F[r + 1], tx), lerp(F[r + cols], F[r + cols + 1], tx), ty);
+}
+
+/* ---------- marching squares, with segments joined into chains and drawn as smoothed curves ---------- */
+var EDGEMASK = [0, 6, 10, 12, 9, 15, 3, 5, 5, 3, 15, 9, 12, 10, 6, 0]; // T=1 B=2 L=4 R=8 per marching-squares case
+function emit(k, e0, e1, x0, y0, x1, y1) { if (nSeg < segCap) { sK[nSeg] = k; sE0[nSeg] = e0; sE1[nSeg] = e1; sX0[nSeg] = x0; sY0[nSeg] = y0; sX1[nSeg] = x1; sY1[nSeg] = y1; nSeg++; } }
+function march(iv) {
+  nSeg = 0;
+  var inv = 1 / iv;
+  for (var j = 0; j < gh; j++) {
+    var r0 = j * cols, r1 = r0 + cols, y0 = j * cell, y1 = y0 + cell;
+    for (var i = 0; i < gw; i++) {
+      var a = F[r0 + i], b = F[r0 + i + 1], c = F[r1 + i + 1], d = F[r1 + i];
+      var mn = a, mx = a;
+      if (b < mn) mn = b; else if (b > mx) mx = b;
+      if (c < mn) mn = c; else if (c > mx) mx = c;
+      if (d < mn) mn = d; else if (d > mx) mx = d;
+      var k0 = Math.floor(mn * inv) + 1, k1 = Math.floor(mx * inv);
+      if (k0 < 1) k0 = 1;
+      if (k1 > 1000) k1 = 1000;
+      if (k0 > k1) continue;
+      var x0 = i * cell, x1 = x0 + cell;
+      var eT = j * gw + i, eB = eT + gw, eL = NH + j * (gw + 1) + i, eR = eL + 1;
+      for (var k = k0; k <= k1; k++) {
+        var L = k * iv;
+        var idx = (a >= L ? 8 : 0) | (b >= L ? 4 : 0) | (c >= L ? 2 : 0) | (d >= L ? 1 : 0);
+        if (idx === 0 || idx === 15) continue;
+        var em = EDGEMASK[idx], tx = 0, bx = 0, ly = 0, ry = 0;
+        if (em & 1) tx = x0 + cell * (L - a) / (b - a);
+        if (em & 2) bx = x0 + cell * (L - d) / (c - d);
+        if (em & 4) ly = y0 + cell * (L - a) / (d - a);
+        if (em & 8) ry = y0 + cell * (L - b) / (c - b);
+        switch (idx) {
+          case 1: case 14: emit(k, eL, eB, x0, ly, bx, y1); break;
+          case 2: case 13: emit(k, eB, eR, bx, y1, x1, ry); break;
+          case 3: case 12: emit(k, eL, eR, x0, ly, x1, ry); break;
+          case 4: case 11: emit(k, eT, eR, tx, y0, x1, ry); break;
+          case 6: case 9: emit(k, eT, eB, tx, y0, bx, y1); break;
+          case 7: case 8: emit(k, eL, eT, x0, ly, tx, y0); break;
+          case 5:
+            if ((a + b + c + d) * 0.25 >= L) { emit(k, eL, eT, x0, ly, tx, y0); emit(k, eB, eR, bx, y1, x1, ry); } else { emit(k, eL, eB, x0, ly, bx, y1); emit(k, eT, eR, tx, y0, x1, ry); }
+            break;
+          case 10:
+            if ((a + b + c + d) * 0.25 >= L) { emit(k, eT, eR, tx, y0, x1, ry); emit(k, eL, eB, x0, ly, bx, y1); } else { emit(k, eL, eT, x0, ly, tx, y0); emit(k, eB, eR, bx, y1, x1, ry); }
+            break;
+        }
+      }
+    }
+  }
+}
+
+/* Contour lines are rasterised here, not with ctx.stroke(): thousands of tiny AA strokes are slow in software
+   rasteriser paths, this is about 2 ms for 8k segments. Distance-based coverage, max-blended so joints do not darken. */
+function aaSeg(ax, ay, bx, by, hw, cr, amul) {
+  var W = lineCv.width, H = lineCv.height, dx = bx - ax, dy = by - ay, steep = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx);
+  var u0, v0, u1, v1, uMax, vMax, us, vs, t;
+  if (!steep) { u0 = ax; v0 = ay; u1 = bx; v1 = by; uMax = W; vMax = H; us = 1; vs = W; }
+  else { u0 = ay; v0 = ax; u1 = by; v1 = bx; uMax = H; vMax = W; us = W; vs = 1; }
+  if (u1 < u0) { t = u0; u0 = u1; u1 = t; t = v0; v0 = v1; v1 = t; }
+  var du = u1 - u0; if (du < 1e-6) return;
+  var m = (v1 - v0) / du, k = 1 / Math.sqrt(1 + m * m), r = (hw + 0.5) / k;
+  var ua = Math.floor(u0), ub = Math.floor(u1); if (ua < 0) ua = 0; if (ub > uMax - 1) ub = uMax - 1;
+  for (var u = ua; u <= ub; u++) {
+    var vc = v0 + m * (u + 0.5 - u0), va = Math.floor(vc - r), vb = Math.ceil(vc + r);
+    if (va < 0) va = 0; if (vb > vMax - 1) vb = vMax - 1;
+    for (var v = va; v <= vb; v++) {
+      var d = v + 0.5 - vc; if (d < 0) d = -d;
+      var a = hw + 0.5 - d * k; if (a <= 0) continue; if (a > 1) a = 1;
+      var al = (a * amul * 255) | 0, i = u * us + v * vs;
+      if (al > (B[i] >>> 24)) B[i] = (al << 24) | cr;
+    }
+  }
+}
+function other(e, sg) { var a = link0[e]; return a === sg ? link1[e] : a; }
+/* join the segments of one level into polylines through shared grid-edge ids, then draw each as a quadratic-smoothed curve */
+function drawLevel(start, end, hw, cr, amul) {
+  var q, sg, e;
+  for (q = start; q < end; q++) { sg = sOrd[q]; sVis[sg] = 0; e = sE0[sg]; if (link0[e] < 0) link0[e] = sg; else link1[e] = sg; e = sE1[sg]; if (link0[e] < 0) link0[e] = sg; else link1[e] = sg; }
+  for (q = start; q < end; q++) {
+    var s0 = sOrd[q]; if (sVis[s0]) continue;
+    var ee = sE0[s0], cur = s0, closed = false, guard = 0, nx;
+    for (;;) { nx = other(ee, cur); if (nx < 0) break; if (nx === s0) { closed = true; break; } ee = sE0[nx] === ee ? sE1[nx] : sE0[nx]; cur = nx; if (++guard > segCap) break; }
+    var cnt = 0;
+    if (sE0[cur] === ee) { chX[0] = sX0[cur]; chY[0] = sY0[cur]; } else { chX[0] = sX1[cur]; chY[0] = sY1[cur]; }
+    cnt = 1;
+    for (;;) {
+      sVis[cur] = 1;
+      var e2;
+      if (sE0[cur] === ee) { e2 = sE1[cur]; chX[cnt] = sX1[cur]; chY[cnt] = sY1[cur]; } else { e2 = sE0[cur]; chX[cnt] = sX0[cur]; chY[cnt] = sY0[cur]; }
+      cnt++;
+      nx = other(e2, cur);
+      if (nx < 0 || sVis[nx]) break;
+      cur = nx; ee = e2;
+    }
+    var n = closed ? cnt - 1 : cnt;
+    smoothDraw(n, closed, hw, cr, amul);
+  }
+  for (q = start; q < end; q++) { sg = sOrd[q]; link0[sE0[sg]] = -1; link1[sE0[sg]] = -1; link0[sE1[sg]] = -1; link1[sE1[sg]] = -1; }
+}
+function smoothDraw(n, closed, hw, cr, amul) {
+  if (n < 2 || (closed && n < 6)) return; // drop one-node specks
+  var i, px, py, cx, cy, nx, ny, ax, ay, bx, by, mx, my, j;
+  if (n === 2 || (closed && n < 3)) { aaSeg(chX[0] * sc, chY[0] * sc, chX[1] * sc, chY[1] * sc, hw, cr, amul); return; }
+  var i0 = closed ? 0 : 1, i1 = closed ? n : n - 1;
+  if (!closed) { px = chX[0] * sc; py = chY[0] * sc; cx = chX[1] * sc; cy = chY[1] * sc; aaSeg(px, py, (px + cx) * 0.5, (py + cy) * 0.5, hw, cr, amul); }
+  for (i = i0; i < i1; i++) {
+    j = (i - 1 + n) % n; px = chX[j] * sc; py = chY[j] * sc;
+    cx = chX[i] * sc; cy = chY[i] * sc;
+    j = (i + 1) % n; nx = chX[j] * sc; ny = chY[j] * sc;
+    ax = (px + cx) * 0.5; ay = (py + cy) * 0.5; bx = (cx + nx) * 0.5; by = (cy + ny) * 0.5;
+    mx = 0.25 * ax + 0.5 * cx + 0.25 * bx; my = 0.25 * ay + 0.5 * cy + 0.25 * by;
+    aaSeg(ax, ay, mx, my, hw, cr, amul); aaSeg(mx, my, bx, by, hw, cr, amul);
+  }
+  if (!closed) { px = chX[n - 2] * sc; py = chY[n - 2] * sc; cx = chX[n - 1] * sc; cy = chY[n - 1] * sc; aaSeg((px + cx) * 0.5, (py + cy) * 0.5, cx, cy, hw, cr, amul); }
+}
+function rasterAll(hwM, hwI) {
+  var i, k;
+  kCount.fill(0);
+  for (i = 0; i < nSeg; i++) kCount[sK[i] < 1022 ? sK[i] + 1 : 1023]++;
+  for (k = 1; k < 1024; k++) kCount[k] += kCount[k - 1];       // kCount[k] = start of level k
+  var fillPos = kPos; fillPos.set(kCount);
+  for (i = 0; i < nSeg; i++) { k = sK[i] < 1022 ? sK[i] : 1022; sOrd[fillPos[k]++] = i; }
+  for (var pass = 0; pass < 2; pass++) {
+    for (k = 1; k < 1022; k++) {
+      var st = kCount[k], en = kCount[k + 1]; if (en <= st) continue;
+      var isI = (k % 5) === 0; if ((pass === 1) !== isI) continue;
+      if (isI) drawLevel(st, en, hwI, CR_IDX, 1); else drawLevel(st, en, hwM, CR_LINE, 0.95);
+    }
+  }
+}
+var CR_LINE = (0x68 << 16) | (0x90 << 8) | 0x5E, CR_IDX = (0x30 << 16) | (0x4B << 8) | 0x23;
+function curInterval() { return IV0 / (1 + (DENS_MAX - 1) * zoomT); }
+
+function render(now) {
+  var t0 = performance.now();
+  if (dirty.noise) { computeNoise(); dirty.noise = false; lastNoiseT = now; }
+  compose();
+  var t1 = performance.now();
+  var i, n = cols * rows;
+  for (i = 0; i < n; i++) { var v = F[i] * 200; tint32[i] = tintLUT[v < 0 ? 0 : v > 255 ? 255 : v | 0]; }
+  tintCtx.putImageData(tintImg, 0, 0);
+  ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  ctx.fillStyle = C_PAPER; ctx.fillRect(0, 0, vw, vh);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tintCv, -cell / 2, -cell / 2, cols * cell, rows * cell);
+  march(curInterval());
+  B.fill(0);
+  rasterAll(0.5 * sc * (1 + 0.25 * zoomT), 0.5 * sc * (2 + 0.4 * zoomT));
+  lineCtx.putImageData(lineImg, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lineCv, 0, 0);
+  ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  drawMarkers(now);
+  var t2 = performance.now();
+  stats.renders++;
+  stats.renderMs = stats.renderMs ? stats.renderMs * 0.9 + (t2 - t0) * 0.1 : (t2 - t0);
+  stats.composeMs = stats.composeMs ? stats.composeMs * 0.9 + (t1 - t0) * 0.1 : (t1 - t0);
+}
+function drawMarkers(now) {
+  if (!markers.length) return;
+  ctx.font = '700 12px "Big Shoulders Display", "Arial Narrow", sans-serif';
+  ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (var i = 0; i < markers.length; i++) {
+    var m = markers[i], s = w2s(m.wx, m.wy), x = s[0], y = s[1];
+    if (x < -40 || y < -40 || x > vw + 40 || y > vh + 40) continue;
+    var g = m.g, h = 20 * g;
+    ctx.strokeStyle = C_INK; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+    ctx.fillStyle = C_FLAG; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + 12 * g, y - h + 4.5 * g); ctx.lineTo(x, y - h + 9 * g); ctx.closePath(); ctx.fill();
+    ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = C_INK; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.2832); ctx.fill();
+    if (g > 0.9) {
+      var txt = fmtM(m.el);
+      ctx.lineWidth = 4; ctx.strokeStyle = C_PAPER; ctx.strokeText(txt, x + 6, y + 8);
+      ctx.fillStyle = C_INK; ctx.fillText(txt, x + 6, y + 8);
+    }
+  }
+}
+function fmtM(u) { return Math.round(u * M_PER_UNIT).toLocaleString('en-US') + ' m'; }
+
+/* ---------- DOM placement ---------- */
+function placePeaks() {
+  for (var i = 0; i < P.length; i++) {
+    var p = P[i], s = w2s(p.fx, p.fy), hx = (portrait ? p.pu : p.u) * vw, hy = (portrait ? p.pv : p.v) * vh;
+    var tx = s[0] - hx, ty = s[1] - hy;
+    p.el.style.translate = (Math.abs(tx) < 0.05 && Math.abs(ty) < 0.05) ? '' : tx.toFixed(1) + 'px ' + ty.toFixed(1) + 'px';
+  }
+}
+var scEl = $('#scale'), scBar = $('#sc-bar'), scEnd = $('#sc-end'), lastScaleTxt = '';
+function placeScale(force) {
+  if (!force && Math.abs(cam.z - lastZ) < 0.0005) return;
+  lastZ = cam.z;
+  var perPx = M_PER_PX / cam.z, raw = perPx * (portrait ? 96 : 130), pow = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), best = pow;
+  [1, 2, 5, 10].forEach(function (m) { if (m * pow <= raw) best = m * pow; });
+  scBar.style.width = (best / perPx).toFixed(1) + 'px';
+  var txt = best >= 1000 ? (best / 1000) + ' km' : best + ' m';
+  if (txt !== lastScaleTxt) { scEnd.textContent = txt; lastScaleTxt = txt; }
+}
+function updateKey() {
+  var iv = Math.round(IV0 / (state === 'zoomed' ? DENS_MAX : 1) * M_PER_UNIT);
+  $('#k-minor').textContent = 'Contour, every ' + iv + ' m';
+  $('#k-index').textContent = 'Heavier line every ' + iv * 5 + ' m';
+  $('#k-count').textContent = markers.length;
+  $('#clear').hidden = !markers.length;
+}
+
+/* ---------- readout ---------- */
+var roNum = $('#ro-num'), roLbl = $('#ro-lbl'), lastNum = '', lastLbl = '';
+function setRO(num, lbl) {
+  if (num !== lastNum) { roNum.textContent = num; lastNum = num; }
+  if (lbl !== undefined && lbl !== lastLbl) { roLbl.textContent = lbl; lastLbl = lbl; }
+}
+function updateReadout() {
+  if (intro.on) { setRO(Math.round(rise * topElev * M_PER_UNIT).toLocaleString('en-US') + ' m'); return; }
+  if (hoverIdx >= 0 && state === 'map') {
+    var p = P[hoverIdx], s = w2s(p.fx, p.fy);
+    setRO(fmtM(sampleF(s[0], s[1])), p.name + ' summit');
+  } else if (state === 'zoomed') {
+    var q = P[focusIdx], s2 = w2s(q.fx, q.fy);
+    setRO(fmtM(sampleF(s2[0], s2[1])), q.name + ' summit');
+  } else if (ptr.inside || cur.a > 0.05) setRO(fmtM(sampleF(cur.sx, cur.sy)), 'Under the pointer');
+  else setRO(fmtM(topElev), 'Highest point on the sheet');
+}
+function summitElev() {
+  var best = 0;
+  P.forEach(function (p) {
+    var e = sampleNoise(p.wx, p.wy) + peakAmp(p);
+    P.forEach(function (o) { if (o !== p) { var dx = p.wx - o.wx, dy = p.wy - o.wy, R = peakRad(o), q = (dx * dx + dy * dy) / (R * R); if (q < 1) e += peakAmp(o) * Math.pow(1 - q, 3); } });
+    if (e > best) best = e;
+  });
+  return best;
+}
+
+/* ---------- camera and flights ---------- */
+function targetFor(i) {
+  var p = P[i], z1 = portrait ? 2.0 : 2.3, T = portrait ? [0.5, 0.25] : [0.67, 0.5];
+  return { x: p.fx - (T[0] * vw - vw / 2) / z1, y: p.fy - (T[1] * vh - vh / 2) / z1, z: z1 };
+}
+function homeCam() { return { x: vw / 2, y: vh / 2, z: 1 }; }
+function setBlend(perm, x, y) { permB = perm; blend = { x: x, y: y, r: 0, f: 190, R: Math.sqrt(vw * vw + vh * vh) * 1.05 + 190 }; }
+function endBlendNow() { if (permB) { permA = permB; permB = null; blend = null; dirty.noise = true; } }
+function startFly(idx, to, opts) {
+  endBlendNow();
+  fly = { idx: idx, t: 0, dur: reduce ? 0 : opts.dur, from: { x: cam.x, y: cam.y, z: cam.z }, to: to, hop: opts.hop || 0, zt0: zoomT, zt1: opts.zt1, cb: opts.cb };
+  if (!fly.dur) { stepFly(0, true); }
+}
+function stepFly(dt, instant) {
+  if (!fly) return false;
+  fly.t += dt * 1000;
+  var p = instant ? 1 : clamp(fly.t / fly.dur, 0, 1), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  var f = fly.from, to = fly.to, lz0 = Math.log(f.z), lz1 = Math.log(to.z), z = Math.exp(lerp(lz0, lz1, e)), u = e;
+  if (fly.hop) z *= Math.exp(-fly.hop * Math.sin(Math.PI * e));
+  else if (Math.abs(lz1 - lz0) > 0.05) u = (1 / z - 1 / f.z) / (1 / to.z - 1 / f.z);
+  cam.x = lerp(f.x, to.x, u); cam.y = lerp(f.y, to.y, u); cam.z = z;
+  zoomT = lerp(fly.zt0, fly.zt1, e);
+  if (blend) blend.r = e * blend.R;
+  dirty.noise = true;
+  if (p >= 1) { var cb = fly.cb; endBlendNow(); cam.x = to.x; cam.y = to.y; cam.z = to.z; zoomT = fly.zt1; fly = null; if (cb) cb(); }
+  return true;
+}
+
+var tb = { box: $('#tb'), name: $('#tb-name'), tags: $('#tb-tags'), desc: $('#tb-desc'), extra: $('#tb-extra'), push: $('#tb-push'), link: $('#tb-link'), prev: $('#tb-prev'), next: $('#tb-next') };
+var live = $('#live');
+function fillTitle(i) {
+  var p = P[i], n = P.length, pv = P[(i + n - 1) % n], nx = P[(i + 1) % n];
+  tb.name.textContent = p.name; tb.tags.textContent = p.tags; tb.desc.textContent = p.desc; tb.extra.innerHTML = p.extra;
+  tb.push.textContent = p.push; tb.link.href = p.url; tb.link.textContent = p.urlText;
+  tb.prev.textContent = 'Previous: ' + pv.name; tb.next.textContent = 'Next: ' + nx.name;
+}
+function flyTo(i, fromKey) {
+  if (intro.on) finishIntro();
+  var wasZoomed = state === 'zoomed', p = P[i];
+  if (fly && fly.idx === i && state === 'zoomed') return;
+  if (!wasZoomed) opener = p.el;
+  hoverIdx = -1; clearTimeout(legendTimer);
+  state = 'zoomed'; focusIdx = i; map.dataset.state = 'zoomed';
+  if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('peak')) document.activeElement.blur();
+  P.forEach(function (q, k) { q.el.classList.toggle('on', k === i); q.el.setAttribute('aria-hidden', 'true'); q.el.tabIndex = -1; });
+  setBlend(p.perm, p.wx, p.wy);
+  if (wasZoomed) { tb.box.classList.add('swap'); setTimeout(function () { fillTitle(i); tb.box.classList.remove('swap'); }, 170); }
+  else fillTitle(i);
+  startFly(i, targetFor(i), { dur: wasZoomed ? 1300 : 1500, hop: wasZoomed ? 0.9 : 0, zt1: 1, cb: function () { tb.name.focus({ preventScroll: true }); } });
+  live.textContent = 'Flew in to ' + p.name + '. ' + p.tags + '. ' + p.push + '.';
+  updateKey(); dirty.all = true;
+}
+function flyHome() {
+  if (state !== 'zoomed') return;
+  var p = P[focusIdx];
+  state = 'map'; map.dataset.state = 'map';
+  setBlend(permHome, p.wx, p.wy);
+  var back = p.el;
+  P.forEach(function (q) { q.el.classList.remove('on'); q.el.removeAttribute('aria-hidden'); q.el.tabIndex = 0; });
+  focusIdx = -1;
+  startFly(-1, homeCam(), { dur: 1200, zt1: 0, cb: function () { if (back) back.focus({ preventScroll: true }); } });
+  live.textContent = 'Back on the full map.';
+  updateKey(); dirty.all = true;
+}
+
+/* ---------- intro: sea level falls, lines grow out from the middle ---------- */
+function finishIntro() {
+  if (!intro.on) return;
+  intro.on = false; rise = 1;
+  P.forEach(function (p) { p.printed = true; });
+  root.classList.remove('intro', 'i-cart', 'i-furn', 'i-ro');
+  introGuard = performance.now();
+  dirty.all = true;
+}
+var introGuard = 0;
+function stepIntro(dt) {
+  intro.t += dt * 1000;
+  var t = intro.t, p = clamp(t / 2200, 0, 1);
+  rise = 0.5 - 0.5 * Math.cos(Math.PI * Math.pow(p, 0.9));
+  for (var i = 0; i < P.length; i++) if (!P[i].printed && t > 800 + i * 230) { P[i].printed = true; P[i].el.classList.add('printed'); }
+  if (t > 1300) root.classList.add('i-cart');
+  if (t > 1700) root.classList.add('i-ro');
+  if (t > 2000) root.classList.add('i-furn');
+  if (t > 2700) finishIntro();
+}
+
+/* ---------- pointer, hover, legend ---------- */
+var legend = $('#legend');
+function setPtr(e) {
+  var r = map.getBoundingClientRect();
+  ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.inside = true; ptr.type = e.pointerType || 'mouse'; ptr.fadeAt = 0;
+  dirty.all = true;
+}
+map.addEventListener('pointermove', setPtr, { passive: true });
+map.addEventListener('pointerdown', function (e) { if (intro.on) { finishIntro(); } setPtr(e); if (e.pointerType !== 'mouse') { cur.sx = ptr.x; cur.sy = ptr.y; } }, { passive: true, capture: true });
+map.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') ptr.inside = false; dirty.all = true; });
+function endTouch(e) { if (e.pointerType !== 'mouse') ptr.fadeAt = performance.now() + 700; }
+map.addEventListener('pointerup', endTouch, { passive: true });
+map.addEventListener('pointercancel', endTouch, { passive: true });
+
+function showLegend(i) {
+  if (legendIdx !== i) {
+    var p = P[i]; legendIdx = i;
+    $('#lg-name').textContent = p.name; $('#lg-tags').textContent = p.tags; $('#lg-desc').textContent = p.desc; $('#lg-push').textContent = p.push;
+    var a = $('#lg-link'); a.href = p.url; a.textContent = p.urlText;
+  }
+  legend.dataset.mode = 'peak';
+}
+function scheduleKey() {
+  clearTimeout(legendTimer);
+  legendTimer = setTimeout(function () {
+    if (hoverIdx < 0 && !legendHover && !legend.contains(document.activeElement)) { legend.dataset.mode = 'key'; legendIdx = -1; }
+  }, 1600);
+}
+function enterPeak(i) { if (state !== 'map' || intro.on) return; hoverIdx = i; clearTimeout(legendTimer); showLegend(i); dirty.all = true; }
+function leavePeak(i) { if (hoverIdx === i) hoverIdx = -1; scheduleKey(); dirty.all = true; }
+peakEls.forEach(function (el, i) {
+  el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') enterPeak(i); });
+  el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') leavePeak(i); });
+  el.addEventListener('focus', function () { enterPeak(i); });
+  el.addEventListener('blur', function () { leavePeak(i); });
+  el.addEventListener('click', function () { flyTo(i); });
+});
+legend.addEventListener('pointerenter', function () { legendHover = true; clearTimeout(legendTimer); });
+legend.addEventListener('pointerleave', function () { legendHover = false; scheduleKey(); });
+legend.addEventListener('focusin', function () { clearTimeout(legendTimer); });
+legend.addEventListener('focusout', function () { scheduleKey(); });
+
+/* flags */
+function plant(sx, sy) {
+  var wx = cam.x + (sx - vw / 2) / cam.z, wy = cam.y + (sy - vh / 2) / cam.z;
+  markers.push({ wx: wx, wy: wy, el: sampleF(sx, sy), born: performance.now(), g: reduce ? 1 : 0 });
+  if (markers.length > 30) markers.shift();
+  updateKey(); dirty.all = true;
+}
+map.addEventListener('click', function (e) {
+  if (performance.now() - introGuard < 500 || fly) return;
+  if (e.target.closest('.peak, .legend, .titleblock, .cartouche, a, button')) return;
+  var r = map.getBoundingClientRect(); plant(e.clientX - r.left, e.clientY - r.top);
+});
+$('#clear').addEventListener('click', function () { markers.length = 0; updateKey(); dirty.all = true; });
+$('#tb-back').addEventListener('click', flyHome);
+tb.prev.addEventListener('click', function () { flyTo((focusIdx + P.length - 1) % P.length); });
+tb.next.addEventListener('click', function () { flyTo((focusIdx + 1) % P.length); });
+
+/* keyboard */
+var inView = true;
+document.addEventListener('keydown', function (e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (intro.on) { finishIntro(); introGuard = performance.now(); }
+  var ae = document.activeElement, k = e.key;
+  if (k === 'Escape' && state === 'zoomed') { e.preventDefault(); flyHome(); return; }
+  var dir = (k === 'ArrowRight' || k === 'ArrowDown') ? 1 : (k === 'ArrowLeft' || k === 'ArrowUp') ? -1 : 0;
+  if (dir) {
+    var onPeak = ae && ae.classList && ae.classList.contains('peak'), n = P.length;
+    if (state === 'zoomed') { e.preventDefault(); flyTo((focusIdx + dir + n) % n, true); }
+    else if (onPeak) { e.preventDefault(); peakEls[(peakEls.indexOf(ae) + dir + n) % n].focus({ preventScroll: true }); }
+    else if ((ae === document.body || !ae) && inView && (k === 'ArrowRight' || k === 'ArrowLeft')) { e.preventDefault(); peakEls[dir > 0 ? 0 : n - 1].focus({ preventScroll: true }); }
+    return;
+  }
+  if ((k === 'f' || k === 'F') && inView && (ae === document.body || !ae || (ae.classList && ae.classList.contains('peak')))) {
+    plant(ptr.inside ? ptr.x : vw / 2, ptr.inside ? ptr.y : vh / 2);
+  }
+});
+document.addEventListener('pointerdown', function () { if (intro.on) { finishIntro(); } }, { capture: true, passive: true });
+
+/* ---------- clock ---------- */
+var clockEl = $('#clock');
+var clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+function tickClock() { clockEl.textContent = clockFmt.format(new Date()); setTimeout(tickClock, 1000 - (Date.now() % 1000) + 5); }
+tickClock();
+
+/* ---------- loop ---------- */
+var raf = 0, lastT = 0;
+function step(now, dt) {
+  var need = dirty.all; dirty.all = false;
+  if (intro.on) { stepIntro(dt); need = true; }
+  var flew = stepFly(dt); if (flew) need = true;
+  // pointer to cursor hill
+  var kf = reduce ? 1 : 1 - Math.exp(-dt * 15);
+  if (ptr.fadeAt && now > ptr.fadeAt) { ptr.inside = false; ptr.fadeAt = 0; }
+  if (ptr.inside) {
+    var tx = ptr.x, ty = ptr.y;
+    if (cur.a < 0.01 && ptr.type === 'mouse') { cur.sx = tx; cur.sy = ty; }
+    var ox = cur.sx, oy = cur.sy;
+    cur.sx += (tx - cur.sx) * kf; cur.sy += (ty - cur.sy) * kf;
+    var spd = dt > 0 ? Math.sqrt((cur.sx - ox) * (cur.sx - ox) + (cur.sy - oy) * (cur.sy - oy)) / dt / 1000 : 0;
+    cur.sp += (clamp(spd / 1.2, 0, 1) - cur.sp) * (1 - Math.exp(-dt * 5));
+    if (!reduce) needle.v += (cur.sx - ox) * 0.012;
+  } else cur.sp += (0 - cur.sp) * (1 - Math.exp(-dt * 5));
+  var aT = ptr.inside ? 1 : 0, ka = reduce ? 1 : 1 - Math.exp(-dt * (aT ? 9 : 3));
+  var oa = cur.a; cur.a += (aT - cur.a) * ka; if (Math.abs(cur.a - aT) < 0.002) cur.a = aT;
+  cur.tw = reduce ? 0 : 0.55 + 1.0 * cur.sp;
+  if (cur.a !== oa || cur.sp > 0.01 || (ptr.inside && (Math.abs(cur.sx - ptr.x) > 0.3 || Math.abs(cur.sy - ptr.y) > 0.3))) need = true;
+  // peak hover / swell
+  for (var i = 0; i < P.length; i++) {
+    var p = P[i], rt = hoverIdx === i ? 1 : 0, st = focusIdx === i ? 1 : 0, kr = reduce ? 1 : 1 - Math.exp(-dt * 7), ks = reduce ? 1 : 1 - Math.exp(-dt * 2.6);
+    if (p.rise !== rt) { p.rise += (rt - p.rise) * kr; if (Math.abs(p.rise - rt) < 0.003) p.rise = rt; need = true; }
+    if (p.swell !== st) { p.swell += (st - p.swell) * ks; if (Math.abs(p.swell - st) < 0.003) p.swell = st; need = true; }
+  }
+  // flags growing
+  for (var m = 0; m < markers.length; m++) {
+    var mk = markers[m];
+    if (mk.g < 1) { var age = (now - mk.born) / 520; mk.g = age >= 1 ? 1 : (reduce ? 1 : 1 + 2.2 * Math.pow(age - 1, 3) + 1.2 * Math.pow(age - 1, 2)); if (mk.g < 0) mk.g = 0; need = true; }
+  }
+  // north needle spring
+  if (needle.a !== 0 || needle.v !== 0) {
+    var nd = Math.min(dt, 0.03);
+    needle.v += (-70 * needle.a - 6 * needle.v) * nd; needle.a += needle.v * nd;
+    if (Math.abs(needle.a) < 0.05 && Math.abs(needle.v) < 0.1) { needle.a = 0; needle.v = 0; }
+    $('#north').style.setProperty('--nr', needle.a.toFixed(2) + 'deg');
+  }
+  // slow drift
+  if (!reduce) { NT = now / 1000; if (now - lastNoiseT > NOISE_TICK) { dirty.noise = true; need = true; } }
+  for (var q = 0; q < P.length; q++) {
+    var pk = P[q], tx2 = pk.wx, ty2 = pk.wy;
+    if (pk.ts) { tx2 = cam.x + (pk.tsx - vw / 2) / cam.z; ty2 = cam.y + (pk.tsy - vh / 2) / cam.z; }
+    var kk = reduce ? 1 : 1 - Math.exp(-dt * 4);
+    if (Math.abs(tx2 - pk.fx) > 0.05 || Math.abs(ty2 - pk.fy) > 0.05) { pk.fx += (tx2 - pk.fx) * kk; pk.fy += (ty2 - pk.fy) * kk; need = true; }
+  }
+  if (flew || need) { placePeaks(); placeScale(false); }
+  if (need) { updateReadout(); render(now); }
+}
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  var dt = Math.min(1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  stats.frames++;
+  step(now, dt);
+}
+function syncRun() {
+  var should = inView && !document.hidden;
+  if (should && !raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); }
+  else if (!should && raf) { cancelAnimationFrame(raf); raf = 0; }
+}
+document.addEventListener('visibilitychange', syncRun);
+if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { inView = es[0].isIntersecting; syncRun(); }, { threshold: 0.02 }).observe(map);
+
+var rzT = 0;
+function onResize() { clearTimeout(rzT); rzT = setTimeout(function () { if (map.clientWidth !== vw || map.clientHeight !== vh || portraitMQ.matches !== portrait) layout(false); }, 80); }
+window.addEventListener('resize', onResize);
+if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(map);
+
+/* ---------- boot ---------- */
+layout(true);
+NT = reduce ? 0 : performance.now() / 1000;
+topElev = summitElev();
+updateKey(); placeScale(true);
+if (intro.on) { rise = 0; setRO('0 m', 'Highest point on the sheet'); }
+else { rise = 1; P.forEach(function (p) { p.printed = true; }); }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { dirty.all = true; });
+syncRun();
+window.__contour = { stats: stats, P: P, get state() { return { state: state, focusIdx: focusIdx, zoom: cam.z, zoomT: zoomT, flags: markers.length, rise: rise, intro: intro.on, hover: hoverIdx, legendMode: legend.dataset.mode, cell: cell, cells: gw * gh, segs: nSeg, dpr: dpr, raf: !!raf }; } };
+
+} catch (err) {
+  root.classList.remove('intro', 'i-cart', 'i-furn', 'i-ro');
+  console.error('contour: ' + (err && err.stack || err));
+}
+})();
+</script>
+</body>
+</html>

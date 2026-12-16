@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Priyanshu Garg | Direction A: Iris</title>
+<meta name="description" content="Software engineer building apps for phones, menu bars and terminals. Photographs on the side.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ice:#D9E4EA;
+  --petrol:#06303F;
+  --gold:#E8A317;
+  --soft:#3F6170;
+  --rule:rgba(6,48,63,.22);
+  --font:"Familjen Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--ice);color:var(--petrol);font-family:var(--font);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:2px}
+
+/* loader: the first and only orchestrated moment */
+.loader{position:fixed;inset:0;z-index:50;background:var(--ice);display:flex;flex-direction:column;justify-content:flex-end;padding:28px clamp(20px,3vw,40px);transition:transform .9s cubic-bezier(.77,0,.18,1)}
+.loader-row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.rail{height:14px;background:repeating-linear-gradient(115deg,var(--rule) 0 2px,transparent 2px 6px);position:relative;overflow:hidden}
+.rail i{position:absolute;inset:0;background:repeating-linear-gradient(115deg,var(--petrol) 0 2px,transparent 2px 6px);transform-origin:left;transform:scaleX(0)}
+body.ready .loader{transform:translateY(-101%)}
+
+/* corners: tiny labels around one object */
+.hero{position:relative;height:100svh;min-height:560px}
+.corner{position:absolute;font-size:14px;line-height:1.35;max-width:min(34ch,44vw)}
+.c-tl{top:26px;left:clamp(20px,3vw,40px);font-weight:600}
+.c-tr{top:26px;right:clamp(20px,3vw,40px);text-align:right}
+.c-bl{bottom:26px;left:clamp(20px,3vw,40px)}
+.c-br{bottom:26px;right:clamp(20px,3vw,40px);text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+.c-br span{display:block}
+.c-br .fnum{color:var(--petrol);font-weight:600}
+
+/* the object */
+.iris{position:fixed;left:50%;top:50%;width:min(60vmin,540px);aspect-ratio:420/435;z-index:0;pointer-events:none;
+  transform:translate(-50%,-50%) translateY(calc(var(--p,0) * -7vh)) scale(calc(1 - var(--p,0) * .2))}
+.iris svg{width:100%;height:100%;overflow:visible;display:block}
+.iris svg text{font-family:var(--font)}
+
+/* small mark + nav once the hero leaves */
+.bar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:14px clamp(20px,3vw,40px);font-size:15px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;background:linear-gradient(var(--ice) 55%,transparent)}
+.bar.on{opacity:1;visibility:visible}
+.bar a{text-decoration:none}
+.mark{display:flex;align-items:center;gap:10px;font-weight:600}
+.mark svg{width:26px;height:26px}
+.bar nav{display:flex;gap:26px}
+.bar nav a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:var(--gold)}
+
+/* sheet that slides over the iris */
+.sheet{position:relative;z-index:2;background:var(--ice);border-top:2px solid var(--petrol);padding:0 clamp(20px,3vw,40px) 40px}
+.sheet-head{display:flex;justify-content:space-between;align-items:baseline;padding:22px 0 8px;font-size:14px;color:var(--soft)}
+.row{display:grid;grid-template-columns:minmax(80px,140px) 1fr minmax(120px,220px);column-gap:20px;align-items:baseline;padding:14px 18px 14px;margin:0 -18px;border-top:1px solid var(--rule);text-decoration:none;transition:background .25s,color .25s}
+.row:last-of-type{border-bottom:1px solid var(--rule)}
+.plat{font-size:14px;color:var(--soft)}
+.name{font-size:clamp(44px,8.2vw,128px);line-height:.98;letter-spacing:-.035em;font-weight:600}
+.meta{font-size:14px;text-align:right;color:var(--soft);display:flex;flex-direction:column;gap:2px}
+.desc-wrap{grid-column:2;display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1)}
+.desc-wrap p{overflow:hidden;font-size:18px;max-width:52ch;opacity:0;transition:opacity .3s}
+.row:hover,.row:focus-visible{background:var(--petrol);color:var(--ice)}
+.row:hover .name,.row:focus-visible .name{color:var(--gold)}
+.row:hover .plat,.row:hover .meta,.row:focus-visible .plat,.row:focus-visible .meta{color:#9FC0CE}
+.row:hover .desc-wrap,.row:focus-visible .desc-wrap{grid-template-rows:1fr}
+.row:hover .desc-wrap p,.row:focus-visible .desc-wrap p{opacity:1;padding:10px 0 6px}
+
+/* now + contact */
+.now{display:grid;grid-template-columns:minmax(80px,140px) 1fr;column-gap:20px;padding:96px 0 40px}
+.now h2,.contact h2{font-size:14px;font-weight:500;color:var(--soft)}
+.now dl{display:grid;gap:28px;max-width:60ch}
+.now dt{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.now dd{color:var(--soft);margin-top:4px}
+.contact{display:grid;grid-template-columns:minmax(80px,140px) 1fr;column-gap:20px;padding:56px 0 24px;border-top:2px solid var(--petrol)}
+.mail{display:inline-block;font-size:clamp(28px,5.6vw,84px);letter-spacing:-.035em;font-weight:600;line-height:1.05;text-decoration:none;word-break:break-all}
+.mail:hover{color:#0B5D78;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:.07em;text-underline-offset:.12em}
+.links{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:28px;font-size:18px}
+.links a{text-underline-offset:5px;text-decoration-color:var(--gold);text-decoration-thickness:2px}
+footer{padding:48px 0 0;font-size:14px;color:var(--soft)}
+
+@media (max-width:760px){
+  .corner{font-size:13px}
+  .row{grid-template-columns:1fr auto;row-gap:2px;padding-top:12px}
+  .plat{grid-column:1}
+  .meta{grid-column:2;grid-row:1;flex-direction:row;gap:10px}
+  .meta span:last-child{display:none}
+  .name{grid-column:1/-1;order:1}
+  .desc-wrap{grid-column:1/-1;order:2;grid-template-rows:1fr}
+  .desc-wrap p{opacity:1;padding:6px 0 4px;font-size:16px;color:var(--soft)}
+  .row:hover .desc-wrap p{color:#C9DCE4}
+  .now,.contact{grid-template-columns:1fr;row-gap:16px}
+  .bar nav{gap:16px}
+}
+@media (prefers-reduced-motion:reduce){ .loader{display:none} }
+</style>
+</head>
+<body>
+
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader-row"><span>Focusing</span><span id="pct">0%</span></div>
+  <div class="rail"><i id="fill"></i></div>
+</div>
+
+<div class="bar" id="bar">
+  <a class="mark" href="#top" aria-label="Back to top">
+    <svg id="mark" viewBox="-172 -172 344 344" aria-hidden="true"></svg>
+    Priyanshu Garg
+  </a>
+  <nav aria-label="Sections"><a href="#work">Work</a><a href="#now">Now</a><a href="#contact">Contact</a></nav>
+</div>
+
+<!-- The one object: a lens iris that opens toward the cursor and closes as the work slides over it -->
+<div class="iris" id="iris" aria-hidden="true"><svg id="iris-svg" viewBox="-210 -225 420 435"></svg></div>
+
+<main id="top">
+  <section class="hero" aria-label="Intro">
+    <h1 class="corner c-tl">Priyanshu Garg</h1>
+    <p class="corner c-tr">SDE-1 Fullstack at Plivo</p>
+    <p class="corner c-bl">I build apps for phones, menu bars and terminals. Go, Swift, Kotlin, Flutter, React.</p>
+    <p class="corner c-br"><span class="fnum" id="fnum" aria-hidden="true">f/2.8</span><span id="clock" aria-label="Local time in India">India</span></p>
+  </section>
+
+  <section class="sheet" id="work" aria-label="Projects">
+    <div class="sheet-head"><span>Things I have shipped</span><span>Source on GitHub</span></div>
+
+    <a class="row" href="https://github.com/Priyans-hu/spindle">
+      <span class="plat">Android</span><span class="name">Spindle</span><span class="meta"><span>Kotlin</span><span>Last push Nov 2026</span></span>
+      <div class="desc-wrap"><p>Turns whatever you are playing into a spinning record you can control, in the app and on the home screen. No account, no login, no keys.</p></div>
+    </a>
+    <a class="row" href="https://github.com/markfoundry/keyboard">
+      <span class="plat">Android</span><span class="name">Keyboard</span><span class="meta"><span>Kotlin</span><span>Last push Dec 2026</span></span>
+      <div class="desc-wrap"><p>16 languages, glide typing and next-word suggestions. It has no network permission, so nothing you type leaves the phone.</p></div>
+    </a>
+    <a class="row" href="https://github.com/Priyans-hu/argus">
+      <span class="plat">Command line</span><span class="name">Argus</span><span class="meta"><span>Go</span><span>Last push Nov 2026</span></span>
+      <div class="desc-wrap"><p>Scans a codebase and writes the AGENTS.md and CLAUDE.md your coding assistant needs, so you stop keeping them up to date by hand.</p></div>
+    </a>
+    <a class="row" href="https://github.com/Priyans-hu/tokenmeter">
+      <span class="plat">macOS</span><span class="name">TokenMeter</span><span class="meta"><span>Swift</span><span>Last push Mar 2026</span></span>
+      <div class="desc-wrap"><p>A menu bar app that shows your Claude Code rate limits, cost and a usage heatmap.</p></div>
+    </a>
+    <a class="row" href="https://github.com/markfoundry/tideline">
+      <span class="plat">macOS</span><span class="name">Tideline</span><span class="meta"><span>WidgetKit</span><span>Last push Dec 2026</span></span>
+      <div class="desc-wrap"><p>A Spotify widget with live, line-by-line synced lyrics, as a desktop widget and a menu bar panel.</p></div>
+    </a>
+    <a class="row" href="https://github.com/markfoundry/stax">
+      <span class="plat">Android</span><span class="name">Stax</span><span class="meta"><span>Flutter</span><span>Last push Dec 2026</span></span>
+      <div class="desc-wrap"><p>A private expense tracker that keeps everything on the phone: budgets, analytics, recurring entries and tags.</p></div>
+    </a>
+    <a class="row" href="https://github.com/Priyans-hu/cmdk-engine">
+      <span class="plat">React</span><span class="name">cmdk-engine</span><span class="meta"><span>TypeScript</span><span>Last push Nov 2026</span></span>
+      <div class="desc-wrap"><p>A smart command palette engine built on cmdk.</p></div>
+    </a>
+    <a class="row" href="https://github.com/Priyans-hu/system-design-guide">
+      <span class="plat">Web</span><span class="name">System design guide</span><span class="meta"><span>JavaScript</span><span>Last push Oct 2026</span></span>
+      <div class="desc-wrap"><p>A free, self-paced resource with tracks, case studies, pattern deep dives and a 93-question practice vault.</p></div>
+    </a>
+    <a class="row" href="https://github.com/Priyans-hu/claude-code-notify">
+      <span class="plat">macOS</span><span class="name">claude-code-notify</span><span class="meta"><span>Shell</span><span>Last push Oct 2026</span></span>
+      <div class="desc-wrap"><p>Banner and sound hooks for Claude Code lifecycle events, so you know when it stops or needs you.</p></div>
+    </a>
+
+    <div class="now" id="now">
+      <h2>Now</h2>
+      <dl>
+        <div><dt>SDE-1 Fullstack, Plivo</dt><dd>August 2025 to now. SMS, voice and AI agent APIs.</dd></div>
+        <div><dt>Software engineer intern, STGI Technologies</dt><dd>July 2024 to May 2025. Lending platforms for financial institutions.</dd></div>
+        <div><dt>B.E. Computer Science, Chitkara University</dt><dd>2021 to 2025.</dd></div>
+      </dl>
+    </div>
+
+    <div class="contact" id="contact">
+      <h2>Contact</h2>
+      <div>
+        <a class="mail" href="mailto:pg.tldr@gmail.com">pg.tldr@gmail.com</a>
+        <div class="links">
+          <a href="https://github.com/Priyans-hu">GitHub</a>
+          <a href="https://github.com/markfoundry">markfoundry</a>
+          <a href="https://linkedin.com/in/priyans-hu">LinkedIn</a>
+          <a href="https://instagram.com/shotbypriyanshu">Photographs on Instagram</a>
+        </div>
+      </div>
+    </div>
+    <footer>Direction A of three. Design sample, not deployed.</footer>
+  </section>
+</main>
+
+<script>
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS = 'http://www.w3.org/2000/svg', N = 9, TAU = Math.PI * 2, RC = 168, R0 = 12, R1 = 128;
+  var FSTOPS = ['1.4', '2', '2.8', '4', '5.6', '8', '11', '16'];
+
+  /* ---------- iris geometry ----------
+     A regular N-gon aperture. Blade k owns the leaf between the forward extension of its edge
+     and the extension of the previous blade's edge, so the leaves tile the barrel with no overlaps. */
+  function verts(t){
+    var r = R0 + t * (R1 - R0), rho = r / Math.cos(Math.PI / N), rot = -Math.PI / 2 + t * .5, v = [];
+    for (var i = 0; i < N; i++){ var a = rot + i * TAU / N; v.push([rho * Math.cos(a), rho * Math.sin(a)]); }
+    return v;
+  }
+  function f2(n){ return n.toFixed(2); }
+  function makeIris(svg, id, withRing){
+    function el(n, a, p){ var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+    var defs = el('defs', {}), base = el('path', {fill:'#021822', 'fill-rule':'evenodd'}), leaves = [], grads = [], edges = [], i;
+    for (i = 0; i < N; i++){
+      var g = el('linearGradient', {id: id + i, gradientUnits:'userSpaceOnUse'}, defs);
+      el('stop', {offset:0, 'stop-color':'#2A7894'}, g); el('stop', {offset:1, 'stop-color':'#08394C'}, g);
+      grads.push(g);
+      leaves.push(el('path', {fill:'url(#' + id + i + ')', stroke:'#031F2B', 'stroke-width':1.4, 'stroke-linejoin':'round'}));
+    }
+    for (i = 0; i < N; i++) edges.push(el('line', {stroke:'rgba(200,244,252,.7)', 'stroke-width':1.6, 'stroke-linecap':'round'}));
+    var scale, labels = [], index;
+    if (withRing){
+      el('circle', {r:RC, fill:'none', stroke:'#7FE7F5', 'stroke-opacity':.16, 'stroke-width':1.5});
+      el('circle', {r:184, fill:'none', stroke:'#031F2B', 'stroke-width':32});
+      scale = el('g', {});
+      el('circle', {r:194, fill:'none', stroke:'rgba(217,228,234,.38)', 'stroke-width':7, 'stroke-dasharray':'1.2 15.73'}, scale);
+      for (i = 0; i < FSTOPS.length; i++){
+        var tx = el('text', {transform:'rotate(' + (i * 28) + ') translate(0,-178)', 'text-anchor':'middle', 'font-size':12, 'font-weight':700, fill:'#D9E4EA'}, scale);
+        tx.textContent = FSTOPS[i]; labels.push(tx);
+      }
+      index = el('path', {d:'M0 -204 L-7 -219 L7 -219 Z', fill:'#E8A317'});
+    }
+    var lastNear = -1;
+    return {
+      update: function(t){
+        var V = verts(t), C = [], D = [], j, hole = '';
+        for (j = 0; j < N; j++){
+          var A = V[j], B = V[(j + 1) % N], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); dx /= L; dy /= L;
+          var pd = B[0] * dx + B[1] * dy, s = -pd + Math.sqrt(pd * pd - (B[0] * B[0] + B[1] * B[1]) + RC * RC);
+          C[j] = [B[0] + dx * s, B[1] + dy * s]; D[j] = [dx, dy];
+          hole += (j ? 'L' : 'M') + f2(A[0]) + ' ' + f2(A[1]);
+        }
+        base.setAttribute('d', 'M' + (-RC) + ' 0A' + RC + ' ' + RC + ' 0 1 0 ' + RC + ' 0A' + RC + ' ' + RC + ' 0 1 0 ' + (-RC) + ' 0Z' + hole + 'Z');
+        for (j = 0; j < N; j++){
+          var a = V[j], b = V[(j + 1) % N], ck = C[j], cp = C[(j + N - 1) % N];
+          leaves[j].setAttribute('d', 'M' + f2(a[0]) + ' ' + f2(a[1]) + 'L' + f2(b[0]) + ' ' + f2(b[1]) + 'L' + f2(ck[0]) + ' ' + f2(ck[1]) +
+            'A' + RC + ' ' + RC + ' 0 0 0 ' + f2(cp[0]) + ' ' + f2(cp[1]) + 'Z');
+          var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = D[j][1], ny = -D[j][0];
+          if (nx * mx + ny * my < 0){ nx = -nx; ny = -ny; }
+          var gr = grads[j]; gr.setAttribute('x1', f2(mx)); gr.setAttribute('y1', f2(my)); gr.setAttribute('x2', f2(mx + nx * 120)); gr.setAttribute('y2', f2(my + ny * 120));
+          edges[j].setAttribute('x1', f2(a[0])); edges[j].setAttribute('y1', f2(a[1])); edges[j].setAttribute('x2', f2(b[0])); edges[j].setAttribute('y2', f2(b[1]));
+        }
+      },
+      ring: function(s){   // s in [0,7]: the barrel turns so the current stop sits under the gold index
+        if (!withRing) return -1;
+        scale.setAttribute('transform', 'rotate(' + f2(-s * 28) + ')');
+        var near = Math.round(s);
+        for (var j = 0; j < labels.length; j++){
+          labels[j].setAttribute('fill', j === near ? '#E8A317' : '#D9E4EA');
+          labels[j].setAttribute('opacity', f2(Math.max(.25, 1 - Math.abs(j - s) * .2)));
+        }
+        return near;
+      }
+    };
+  }
+
+  var main = makeIris(document.getElementById('iris-svg'), 'ib', true);
+  var mark = makeIris(document.getElementById('mark'), 'im', false);
+  main.update(0); mark.update(.55);
+
+  /* ---------- loader ---------- */
+  var body = document.body, fill = document.getElementById('fill'), pct = document.getElementById('pct');
+  var openT0 = null;
+  function done(){ body.classList.add('ready'); openT0 = performance.now(); }
+  if (reduce){ done(); }
+  else {
+    var t0 = performance.now(), dur = 1500;
+    (function tick(now){
+      var k = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - k, 2.2);
+      fill.style.transform = 'scaleX(' + e + ')'; pct.textContent = Math.round(e * 100) + '%';
+      if (k < 1) requestAnimationFrame(tick); else setTimeout(done, 160);
+    })(t0);
+  }
+
+  /* ---------- one loop: cursor proximity, scroll, opening ---------- */
+  var irisEl = document.getElementById('iris'), fnum = document.getElementById('fnum');
+  var gx = .9, gy = .9, t = 0, lastT = -1, lastNear = -1;
+  addEventListener('pointermove', function(e){ gx = (e.clientX / innerWidth) * 2 - 1; gy = (e.clientY / innerHeight) * 2 - 1; }, {passive:true});
+  function frame(now){
+    var p = Math.min(Math.max(scrollY / (innerHeight * .9), 0), 1);
+    var open = openT0 === null ? 0 : Math.min((now - openT0) / 1700, 1); open = 1 - Math.pow(1 - open, 3);
+    var d = Math.hypot(gx * innerWidth / 2, gy * innerHeight / 2) / (Math.min(innerWidth, innerHeight) * .7);
+    var prox = reduce ? 0 : Math.max(0, 1 - d);
+    var target = (.6 + .3 * prox + (reduce ? 0 : Math.sin(now / 2400) * .03)) * open * (1 - p * .92);
+    t += (target - t) * .09;
+    irisEl.style.setProperty('--p', p.toFixed(3));
+    if (Math.abs(t - lastT) > .0006){
+      lastT = t; main.update(t);
+      var near = main.ring(Math.min(Math.max((1 - t / .95) * 7, 0), 7));
+      if (near !== lastNear){ lastNear = near; fnum.textContent = 'f/' + FSTOPS[near]; }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* nav appears once the hero is mostly gone */
+  var bar = document.getElementById('bar');
+  new IntersectionObserver(function(en){ bar.classList.toggle('on', !en[0].isIntersecting); }, {threshold:.35}).observe(document.querySelector('.hero'));
+
+  /* live clock, India */
+  var fmt = new Intl.DateTimeFormat('en-IN', {hour:'numeric', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata'});
+  var clock = document.getElementById('clock');
+  function tickClock(){ clock.textContent = 'India, ' + fmt.format(new Date()).toLowerCase(); }
+  tickClock(); setInterval(tickClock, 15000);
+})();
+</script>
+</body>
+</html>
