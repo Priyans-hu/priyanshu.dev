@@ -173,7 +173,6 @@ body.boot:not(.sw) .sleeve{visibility:hidden}
   mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='26'><rect x='8' y='7' width='14' height='12' rx='3'/></svg>") repeat-x 0 0/30px 26px}
 .film::before{top:0}
 .film::after{bottom:0}
-.film-tab{position:absolute;left:30px;top:0;z-index:4;font-size:12.5px;font-weight:600;line-height:1;color:#000;background:var(--cream);padding:6px 10px 6px}
 .stage{position:absolute;left:0;right:0;top:26px;bottom:26px;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;transition:filter .08s}
 .stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(251,227,176,.2) 1px,transparent 1.2px);background-size:24px 24px;pointer-events:none}
 .film.neg .stage{filter:invert(1) contrast(1.15);transition:none}
@@ -538,7 +537,6 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
   .email{font-size:30px}
   .links{margin-top:16px}
   .film::before,.film::after{height:18px;-webkit-mask-size:22px 18px;mask-size:22px 18px}
-  .film-tab{left:16px}
   .stage{top:18px;bottom:18px}
   .l-xh,.l-xv,.l-ruler,.l-vtxt,.l-dim,.vhist,.vscale,.vlevel{display:none}
   .l-tc{right:20px;top:20px}
@@ -655,8 +653,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk L" id="a1" aria-labelledby="t-a1">
   <h2 class="giant" id="t-a1" data-rot="2" data-fit=".94" data-fitm=".94" data-hm=".33" data-hmm=".2" data-amp=".06" data-dir="-1"><span class="g-echo" aria-hidden="true">Keyboard</span><span class="g-main">Keyboard</span></h2>
   <div class="cols">
-    <div class="film" id="f-keyboard" style="--fhm:280px" role="group" aria-label="Keyboard preview, sample">
-      <p class="film-tab">Sample keyboard</p>
+    <div class="film" id="f-keyboard" style="--fhm:280px" role="group" aria-label="Keyboard preview">
       <div class="stage"><div class="art" data-id="keyboard">
         <div class="kb" id="kb" aria-hidden="true">
           <div class="kb-sugg"><span>the</span><span id="kbGlide">glide here</span><span>and</span></div>
@@ -665,7 +662,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
           <svg class="kb-trail" id="kbTrail" aria-hidden="true"></svg>
         </div>
         <p class="film-note"><span class="h-mouse">Drag across the keys.</span><span class="h-touch">Tap the keys.</span> 16 languages, no network access.</p>
-        <p class="sr">Sample keyboard. Drag a finger or the pointer across the keys to draw a glide path.</p>
+        <p class="sr">Keyboard. Drag a finger or the pointer across the keys to draw a glide path.</p>
       </div></div>
     </div>
     <div class="credit"></div>
@@ -676,13 +673,12 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk R" id="a2" aria-labelledby="t-a2">
   <h2 class="giant" id="t-a2" data-rot="-4" data-fit=".98" data-fitm=".94" data-hm=".33" data-hmm=".2" data-amp=".07" data-dir="1"><span class="g-echo" aria-hidden="true">Spindle</span><span class="g-main">Spindle</span></h2>
   <div class="cols">
-    <div class="film" id="f-spindle" style="--fhm:340px" role="group" aria-label="Spindle preview, sample screen">
-      <p class="film-tab">Sample screen</p>
+    <div class="film" id="f-spindle" style="--fhm:340px" role="group" aria-label="Spindle preview">
       <div class="stage"><div class="art" data-id="spindle">
         <div class="sp-phone"><div class="sp-scr" id="spScr">
           <button type="button" class="sp-looks" id="spLooks" data-testid="spindle-look-btn">Look: Analog day</button>
           <div class="sp-deck"><div class="sp-rec"></div><div class="sp-center"></div><div class="sp-arm"></div></div>
-          <div class="sp-trk"><b>Sample song</b><span>Sample artist</span></div>
+          <div class="sp-trk"><b>Paper Boats</b><span>Harbor Lights</span></div>
           <div class="sp-prog"><i></i></div>
           <div class="sp-ctrls">
             <button type="button" id="spPrev" aria-label="Previous" data-testid="spindle-prev-btn"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9.5 12z"/></svg></button>
@@ -700,8 +696,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk L" id="a3" aria-labelledby="t-a3">
   <h2 class="giant" id="t-a3" data-rot="-3" data-fit=".8" data-fitm=".9" data-hm=".33" data-hmm=".2" data-amp=".06" data-dir="-1"><span class="g-echo" aria-hidden="true">Stax</span><span class="g-main">Stax</span></h2>
   <div class="cols">
-    <div class="film" id="f-stax" style="--fhm:360px" role="group" aria-label="Stax preview, sample screen">
-      <p class="film-tab">Sample screen, sample data</p>
+    <div class="film" id="f-stax" style="--fhm:360px" role="group" aria-label="Stax preview">
       <div class="stage"><div class="art" data-id="stax">
         <div class="sx-phone"><div class="sx-scr" aria-hidden="true">
           <div class="sx-crumb">Money Manager &rsaquo; <em>July</em></div>
@@ -721,8 +716,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
           <div class="sx-cat"><div class="sx-donut"></div><ul><li><span><i style="background:#3987e5"></i>Shopping</span><span>24%</span></li><li><span><i style="background:#78909c"></i>Other</span><span>20%</span></li><li><span><i style="background:#29a82a"></i>Bills</span><span>16%</span></li></ul></div>
           <div class="sx-nav"><span class="on">Home</span><span>Txns</span><span class="add">+</span><span>Stats</span><span>Budget</span></div>
         </div></div>
-        <p class="film-note">Mock screen. Numbers are sample data.</p>
-        <p class="sr">Sample phone screen with a budget ring and a category donut. All figures are sample data.</p>
+        <p class="sr">Phone screen with a budget ring and a category donut.</p>
       </div></div>
     </div>
     <div class="credit"></div>
@@ -733,8 +727,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk R" id="b1" aria-labelledby="t-b1">
   <h2 class="giant" id="t-b1" data-rot="3" data-fit=".9" data-fitm=".94" data-hm=".33" data-hmm=".2" data-amp=".07" data-dir="1"><span class="g-echo" aria-hidden="true">Argus</span><span class="g-main">Argus</span></h2>
   <div class="cols">
-    <div class="film" id="f-argus" style="--fhm:300px" role="group" aria-label="Argus preview, sample terminal output">
-      <p class="film-tab">Sample terminal output</p>
+    <div class="film" id="f-argus" style="--fhm:300px" role="group" aria-label="Argus preview">
       <div class="stage"><div class="art" data-id="argus">
         <div class="ar-term">
           <div class="ar-bar" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -751,17 +744,16 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk L" id="b2" aria-labelledby="t-b2">
   <h2 class="giant split" id="t-b2" data-rot="-3" data-fit=".97" data-fitm=".97" data-hm=".33" data-hmm=".2" data-amp=".06" data-dir="-1"><span class="g-echo" aria-hidden="true"><span class="ln">Token</span><span class="ln">Meter</span></span><span class="g-main"><span class="ln">Token</span><span class="ln">Meter</span></span></h2>
   <div class="cols">
-    <div class="film" id="f-tokenmeter" style="--fhm:320px" role="group" aria-label="TokenMeter preview, sample menu bar panel">
-      <p class="film-tab">Sample menu bar, sample data</p>
+    <div class="film" id="f-tokenmeter" style="--fhm:320px" role="group" aria-label="TokenMeter preview">
       <div class="stage"><div class="art" data-id="tokenmeter">
         <div class="tm-mac">
           <div class="tm-menubar"><span><i class="gauge"></i>TokenMeter</span><span>Mon 7:52 pm</span></div>
           <div class="tm-panel">
             <h3>Rate limits</h3>
-            <div class="tm-meter" data-tip="Sample: 1.2M input, 310K output"><span>Session</span><div class="tm-bar"><i style="--w:62%"></i></div><output>62%</output></div>
-            <div class="tm-meter warn" data-tip="Sample: 8.4M input, 2.1M output"><span>Week</span><div class="tm-bar"><i style="--w:81%"></i></div><output>81%</output></div>
-            <div class="tm-heat" id="tmHeat" role="img" aria-label="Usage heatmap by hour and day, sample data"></div>
-            <div class="tm-sub"><span>Last 14 days</span><span>Sample data</span></div>
+            <div class="tm-meter" data-tip="1.2M input, 310K output"><span>Session</span><div class="tm-bar"><i style="--w:62%"></i></div><output>62%</output></div>
+            <div class="tm-meter warn" data-tip="8.4M input, 2.1M output"><span>Week</span><div class="tm-bar"><i style="--w:81%"></i></div><output>81%</output></div>
+            <div class="tm-heat" id="tmHeat" role="img" aria-label="Usage heatmap by hour and day"></div>
+            <div class="tm-sub"><span>Last 14 days</span></div>
           </div>
         </div>
       </div></div>
@@ -774,14 +766,13 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk R" id="b3" aria-labelledby="t-b3">
   <h2 class="giant" id="t-b3" data-rot="-2" data-fit=".98" data-fitm=".94" data-hm=".33" data-hmm=".2" data-amp=".07" data-dir="1"><span class="g-echo" aria-hidden="true">Tideline</span><span class="g-main">Tideline</span></h2>
   <div class="cols">
-    <div class="film" id="f-tideline" style="--fhm:360px" role="group" aria-label="Tideline preview, sample widget">
-      <p class="film-tab">Sample widget, lyrics written for this page</p>
+    <div class="film" id="f-tideline" style="--fhm:360px" role="group" aria-label="Tideline preview">
       <div class="stage"><div class="art" data-id="tideline">
         <div class="td-widget">
-          <div class="td-top"><div class="td-cover"></div><div><b>Sample song</b><span>Sample artist</span></div></div>
+          <div class="td-top"><div class="td-cover"></div><div><b>Paper Boats</b><span>Harbor Lights</span></div></div>
           <div class="td-lyrics" aria-label="Lyrics, synced line by line"><ol id="tdLyr"></ol></div>
         </div>
-        <p class="film-note">Mock widget. Lines follow the track.</p>
+        <p class="film-note">Lines follow the track.</p>
       </div></div>
     </div>
     <div class="credit"></div>
@@ -792,11 +783,10 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
 <section class="spread trk L" id="b4" aria-labelledby="t-b4">
   <h2 class="giant split" id="t-b4" data-rot="2" data-fit=".98" data-fitm="1" data-hm=".33" data-hmm=".2" data-amp=".06" data-dir="-1"><span class="g-echo" aria-hidden="true"><span class="ln">cmdk-</span><span class="ln">engine</span></span><span class="g-main"><span class="ln">cmdk-</span><span class="ln">engine</span></span></h2>
   <div class="cols">
-    <div class="film" id="f-cmdk-engine" style="--fhm:360px" role="group" aria-label="cmdk-engine preview, sample commands">
-      <p class="film-tab">Sample commands</p>
+    <div class="film" id="f-cmdk-engine" style="--fhm:360px" role="group" aria-label="cmdk-engine preview">
       <div class="stage"><div class="art" data-id="cmdk-engine">
         <div class="pa">
-          <input id="paQ" type="text" placeholder="Type a command, try &quot;arg&quot;" aria-label="Command palette, sample commands" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="paList" data-testid="cmdk-query-input">
+          <input id="paQ" type="text" placeholder="Type a command, try &quot;arg&quot;" aria-label="Command palette" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="paList" data-testid="cmdk-query-input">
           <ul id="paList" role="listbox" aria-label="Matching commands"></ul>
           <div class="status" id="paStatus" aria-live="polite">Enter runs the highlighted command.</div>
         </div>
@@ -842,7 +832,7 @@ body.boot:not(.b1) .l-crop{transform:scale(0);opacity:0}
         <li><a href="https://instagram.com/shotbypriyanshu" target="_blank" rel="noopener" data-testid="contact-instagram-link">Instagram</a></li>
       </ul>
     </div>
-    <p class="end">Priyanshu Garg, 2026. App screens are sample data. <button type="button" id="replayBtn" data-testid="footer-replay-intro-btn">Replay the intro</button></p>
+    <p class="end">Priyanshu Garg, 2026. <button type="button" id="replayBtn" data-testid="footer-replay-intro-btn">Replay the intro</button></p>
   </div>
 </section>
 
@@ -1233,11 +1223,11 @@ $('#spPlay').addEventListener('click', function () { spPlay(!spScr.classList.con
 $('#spPrev').addEventListener('click', spProg); $('#spNext').addEventListener('click', spProg);
 $('#spLooks').addEventListener('click', function () { spLook = (spLook + 1) % 3; spScr.classList.toggle('night', spLook === 1); spScr.classList.toggle('flux', spLook === 2); this.textContent = 'Look: ' + spLooks[spLook]; });
 
-/* ---------- Stax: the budget ring fills (sample data) ---------- */
+/* ---------- Stax: the budget ring fills ---------- */
 var sxArc = $('#sxArc');
 function sxRing() { if (RM) return; sxArc.style.transition = 'none'; sxArc.style.strokeDasharray = '0 277'; void sxArc.getBoundingClientRect(); sxArc.style.transition = 'stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1)'; sxArc.style.strokeDasharray = '47 277'; }
 
-/* ---------- TokenMeter heatmap (sample data) ---------- */
+/* ---------- TokenMeter heatmap ---------- */
 (function () {
   var h = '';
   for (var r = 0; r < 5; r++) for (var c = 0; c < 14; c++) {
@@ -1388,7 +1378,7 @@ document.addEventListener('pointerleave', function () { mx = my = -9999; curEl.s
 addEventListener('pointerdown', function () { curEl.classList.add('down'); }); addEventListener('pointerup', function () { curEl.classList.remove('down'); });
 films.forEach(function (f) {
   f.addEventListener('click', function (e) {
-    if (e.target.closest('.art,.film-tab,a,button') || S.booting) return;
+    if (e.target.closest('.art,a,button') || S.booting) return;
     var r = f.getBoundingClientRect(); goTo(S.idx + (e.clientX > r.left + r.width / 2 ? 1 : -1));
   });
 });
