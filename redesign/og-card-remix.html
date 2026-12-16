@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>OG card, Remix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&family=Instrument+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* 1200x630. Five colours only: red, cream, black, yellow, ultramarine. */
+:root{--red:#B3202A;--cream:#FBE3B0;--blk:#000;--yel:#FFD400;--blue:#1F3FBF}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:1200px;height:630px;background:var(--red);position:relative;overflow:hidden;font-family:"Instrument Sans",system-ui,sans-serif;color:var(--cream)}
+.grid{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / 12 - 1px),rgba(251,227,176,.16) calc(100% / 12 - 1px) calc(100% / 12))}
+.rec{position:absolute;right:-150px;top:70px;width:520px;height:520px;border-radius:50%;background:repeating-radial-gradient(circle,#000 0 2px,#16090a 2px 3px);box-shadow:0 0 0 3px #000}
+.rec::before{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--yel);box-shadow:0 0 0 3px #000}
+.rec::after{content:"";position:absolute;left:calc(50% - 14px);top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:#000}
+.arm{position:absolute;right:70px;top:34px;width:12px;height:300px;background:var(--cream);border:3px solid #000;border-radius:6px;transform-origin:50% 8px;transform:rotate(28deg)}
+.name{position:absolute;left:46px;top:126px;margin:0;font-family:Anybody,sans-serif;font-weight:400;font-variation-settings:"wght" 900,"wdth" 70;text-transform:uppercase;font-size:196px;line-height:.84;letter-spacing:.012em;color:var(--cream);transform:rotate(-4deg);transform-origin:0 100%}
+.name span{display:block}
+.name span+span{margin-left:.16em;color:var(--yel)}
+.role{position:absolute;left:60px;bottom:60px;font-weight:600;font-size:30px;line-height:1.25}
+.role small{display:block;font-weight:500;font-size:22px;margin-top:8px}
+.url{position:absolute;left:60px;top:40px;font-weight:600;font-size:22px}
+</style></head>
+<body>
+<div class="grid"></div>
+<div class="rec"></div><div class="arm"></div>
+<p class="url">priyans-hu.netlify.app</p>
+<h1 class="name"><span>Priyanshu</span><span>Garg</span></h1>
+<p class="role">Software engineer<small>Go, Swift, Kotlin, Flutter, React</small></p>
+</body></html>
